@@ -1,5 +1,7 @@
 % VLKNO Game Implementation in Prolog
 
+:- use_module(library(lists)).
+
 % --- GAME IMPLEMENTATION ---
 
 % Menu Implementation
@@ -23,7 +25,18 @@ handle_menu_choice(1) :-
     initialize_board(Size, Board),
     place_pawns(Board, Size, UpdatedBoard),
     draw_board(UpdatedBoard),
-    game_loop(UpdatedBoard, player2, true). % Start the game with Player B and the first move flag
+    game_loop(UpdatedBoard, player2, true).
+
+handle_menu_choice(2) :- 
+    select_board_size,
+    main_menu.
+
+handle_menu_choice(3) :- 
+    set_rules,
+    main_menu.
+
+handle_menu_choice(4) :- 
+    write('Thank you for playing VLKNO!'), nl.
 
 % Size Setting
 select_board_size :-
@@ -159,49 +172,93 @@ index_to_coordinates(Index, Size, Row, Col) :-
     Col is (Index - 1) mod Size + 1.
 
 
-% execute_move(+Board, +SourceIndex, +DestIndex, +Player, -UpdatedBoard)
 execute_move(Board, SourceIndex, DestIndex, Player, UpdatedBoard) :-
     board_size(Size),
     index_to_coordinates(SourceIndex, Size, SourceRow, SourceCol),
     index_to_coordinates(DestIndex, Size, DestRow, DestCol),
+    
+    % Check if the move distance is valid
+    (   valid_move_distance(SourceRow, SourceCol, DestRow, DestCol)
+    ->  true
+    ;   write('Invalid move: Pawns can only move one space in any direction!'), nl,
+        fail
+    ),
+    
+    % Verify the source square contains the current players pawn
+    nth1(SourceRow, Board, SourceRowList),
+    nth1(SourceCol, SourceRowList, square(_, CurrentPawn)),
+    validate_pawn(CurrentPawn, Player),
+
+    % Verify the destination square is empty
+    nth1(DestRow, Board, DestRowList),
+    nth1(DestCol, DestRowList, square(_, DestPawn)),
+    DestPawn = none,
 
     % Remove the pawn from the source square
-    nth1(SourceRow, Board, SourceRowList),
     replace_nth(SourceRowList, SourceCol, square(1, none), UpdatedSourceRow),
     replace_row(Board, SourceRow, UpdatedSourceRow, TempBoard),
 
     % Place the pawn in the destination square
-    nth1(DestRow, TempBoard, DestRowList),
-    replace_nth(DestRowList, DestCol, square(1, Player), UpdatedDestRow),
+    nth1(DestRow, TempBoard, DestRowList2),
+    replace_nth(DestRowList2, DestCol, square(1, Player), UpdatedDestRow),
     replace_row(TempBoard, DestRow, UpdatedDestRow, UpdatedBoard).
 
+% Validate that the pawn belongs to the current player
+validate_pawn(player1, player1) :- !.  % White player can only move White pawns
+validate_pawn(player2, player2) :- !.  % Black player can only move Black pawns
+validate_pawn(_, _) :-
+    write('Invalid move: You can only move your own pawns!'), nl,
+    fail.
+
+% Add valid_move_distance predicate to check if move is one space in any direction
+valid_move_distance(SourceRow, SourceCol, DestRow, DestCol) :-
+    % Calculate the absolute difference in rows and columns
+    RowDiff is abs(DestRow - SourceRow),
+    ColDiff is abs(DestCol - SourceCol),
+    % Move must be 1 space in any direction (including diagonal)
+    RowDiff =< 1,
+    ColDiff =< 1,
+    % Ensure its not staying in the same place
+    (RowDiff > 0 ; ColDiff > 0).
 
 % --- GAME LOOP ---
 
-% game_loop(+Board, +CurrentPlayer, +FirstMove)
-game_loop(Board, CurrentPlayer, true) :- % First move
-    player_name(CurrentPlayer, DisplayName), % Map internal name to user-friendly name
+% game_loop
+
+game_loop(Board, CurrentPlayer, true) :- 
+    player_name(CurrentPlayer, DisplayName),
     format('~w turn.~n', [DisplayName]),
     write('Enter the index of the pawn to move (e.g., 05): '), nl,
     read(SourceIndex),
     write('Enter the index of the destination square (e.g., 09): '), nl,
     read(DestIndex),
-    execute_move(Board, SourceIndex, DestIndex, CurrentPlayer, UpdatedBoard), % Perform the move
-    draw_board(UpdatedBoard), % Display the updated board
-    next_player(CurrentPlayer, NextPlayer), % Switch player
-    game_loop(UpdatedBoard, NextPlayer, false). % Continue without the example text
+    (   execute_move(Board, SourceIndex, DestIndex, CurrentPlayer, UpdatedBoard)
+    ->  % Move was successful
+        draw_board(UpdatedBoard),
+        next_player(CurrentPlayer, NextPlayer),
+        game_loop(UpdatedBoard, NextPlayer, false)
+    ;   % Move was invalid
+        write('Please try again.'), nl,
+        game_loop(Board, CurrentPlayer, true)
+    ).
 
-game_loop(Board, CurrentPlayer, false) :- % Subsequent moves
-    player_name(CurrentPlayer, DisplayName), % Map internal name to user-friendly name
+% game_loop for subsequent moves - no example
+game_loop(Board, CurrentPlayer, false) :- 
+    player_name(CurrentPlayer, DisplayName),
     format('~w turn.~n', [DisplayName]),
     write('Enter the index of the pawn to move: '), nl,
     read(SourceIndex),
     write('Enter the index of the destination square: '), nl,
     read(DestIndex),
-    execute_move(Board, SourceIndex, DestIndex, CurrentPlayer, UpdatedBoard), % Perform the move
-    draw_board(UpdatedBoard), % Display the updated board
-    next_player(CurrentPlayer, NextPlayer), % Switch player
-    game_loop(UpdatedBoard, NextPlayer, false). % Continue without the example text
+    (   execute_move(Board, SourceIndex, DestIndex, CurrentPlayer, UpdatedBoard)
+    ->  % Move was successful
+        draw_board(UpdatedBoard),
+        next_player(CurrentPlayer, NextPlayer),
+        game_loop(UpdatedBoard, NextPlayer, false)
+    ;   % Move was invalid
+        write('Please try again.'), nl,
+        game_loop(Board, CurrentPlayer, false)
+    ).
 
 next_player(player1, player2).
 next_player(player2, player1).
