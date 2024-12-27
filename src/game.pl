@@ -211,15 +211,18 @@ execute_move(Board, SourceIndex, DestIndex, Player, UpdatedBoard) :-
     % Prompt the player to select a stack to decrement
     write('Choose a stack index to remove a stone from: '), nl,
     repeat,
-    read(DecrementIndex),
-    find_lowest_stone_stacks(TempBoard2, MinStacks),
-    (   member(DecrementIndex, MinStacks),
-        DecrementIndex \= SourceIndex,
-        is_stack_unoccupied(TempBoard2, DecrementIndex, Size)
-    ->  decrement_stone(TempBoard2, DecrementIndex, Size, TempBoard3),
-        ! % Exit the repeat loop on valid input
-    ;   write('Invalid choice. Ensure the stack has the lowest number of stones, is not the source square, and is unoccupied.'), nl,
-        fail
+    find_lowest_stone_stacks(TempBoard2, SourceIndex, MinStacks),
+    (   MinStacks = [] % No valid stacks
+    ->  write('No valid stacks to remove stones from!'), nl,
+        TempBoard3 = TempBoard2 % Proceed without decrementing
+    ;   repeat,
+        read(DecrementIndex),
+        (   member(DecrementIndex, MinStacks)
+        ->  decrement_stone(TempBoard2, DecrementIndex, Size, TempBoard3),
+            ! % Exit the repeat loop on valid input
+        ;   write('Invalid choice. Ensure the stack has the lowest number of stones, is not the source square, and is unoccupied.'), nl,
+            fail
+        )
     ),
 
     % Prompt the player to select a stack to place a stone
@@ -234,11 +237,24 @@ execute_move(Board, SourceIndex, DestIndex, Player, UpdatedBoard) :-
         fail
     ).
 
-find_lowest_stone_stacks(Board, MinStacks) :-
+find_lowest_stone_stacks(Board, SourceIndex, MinStacks) :-
     flatten(Board, FlatBoard), % Flatten the board into a single list
-    findall(Stones, (member(square(Stones, _), FlatBoard), Stones > 0), StoneCounts), % Exclude stones with 0
-    min_list(StoneCounts, Min), % Find the minimum number of stones greater than 0
-    findall(Index, nth1(Index, FlatBoard, square(Min, _)), MinStacks). % Find indices with the minimum stones
+    findall(
+        Stones,
+        (member(square(Stones, none), FlatBoard), Stones > 0), % Only unoccupied stacks with stones
+        StoneCounts
+    ),
+    (   StoneCounts \= [] % Check if there are valid stacks
+    ->  min_list(StoneCounts, Min), % Find the minimum number of stones greater than 0
+        findall(
+            Index,
+            (   nth1(Index, FlatBoard, square(Min, none)), % Unoccupied stack with minimum stones
+                Index \= SourceIndex                       % Exclude the source square
+            ),
+            MinStacks
+        )
+    ;   MinStacks = [] % No valid stacks available
+    ).
 
 decrement_stone(Board, Index, Size, UpdatedBoard) :-
     index_to_coordinates(Index, Size, Row, Col),
@@ -307,7 +323,8 @@ valid_move_distance(SourceRow, SourceCol, DestRow, DestCol) :-
 
 % game_loop
 
-game_loop(Board, CurrentPlayer, true) :- 
+game_loop(Board, CurrentPlayer, true) :-
+    % Players turn
     player_name(CurrentPlayer, DisplayName),
     format('~w turn.~n', [DisplayName]),
     write('Enter the index of the pawn to move (e.g., 05): '), nl,
@@ -325,7 +342,18 @@ game_loop(Board, CurrentPlayer, true) :-
     ).
 
 % game_loop for subsequent moves - no example
-game_loop(Board, CurrentPlayer, false) :- 
+game_loop(Board, CurrentPlayer, false) :-
+    % Check if the current player has valid moves
+    (   has_valid_moves(Board, CurrentPlayer)
+    ->  true
+    ;   % If no valid moves, end the game
+        next_player(CurrentPlayer, Winner),
+        player_name(Winner, WinnerName),
+        format('~w wins! ~n', [WinnerName]),
+        !, fail
+    ),
+
+    % Players turn
     player_name(CurrentPlayer, DisplayName),
     format('~w turn.~n', [DisplayName]),
     write('Enter the index of the pawn to move: '), nl,
@@ -341,6 +369,21 @@ game_loop(Board, CurrentPlayer, false) :-
         write('Please try again.'), nl,
         game_loop(Board, CurrentPlayer, false)
     ).
+
+% This helper predicate checks whether the current player has any valid moves left
+has_valid_moves(Board, Player) :-
+    findall(
+        [SourceRow, SourceCol, DestRow, DestCol],
+        (   nth1(SourceRow, Board, SourceRowList),
+            nth1(SourceCol, SourceRowList, square(SourceStones, Player)),
+            nth1(DestRow, Board, DestRowList),
+            nth1(DestCol, DestRowList, square(DestStones, none)),
+            valid_move_distance(SourceRow, SourceCol, DestRow, DestCol),
+            abs(SourceStones - DestStones) =< 1
+        ),
+        Moves
+    ),
+    Moves \= [].
 
 next_player(player1, player2).
 next_player(player2, player1).
