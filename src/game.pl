@@ -238,23 +238,31 @@ execute_move(Board, SourceIndex, DestIndex, Player, UpdatedBoard) :-
     ).
 
 find_lowest_stone_stacks(Board, SourceIndex, MinStacks) :-
-    flatten(Board, FlatBoard), % Flatten the board into a single list
+    flatten_board_with_indices(Board, FlatBoard),
     findall(
-        Stones,
-        (member(square(Stones, none), FlatBoard), Stones > 0), % Only unoccupied stacks with stones
-        StoneCounts
+        [Index, Stones],
+        (   nth1(Index, FlatBoard, square(Stones, none)),  % Only unoccupied squares
+            Index \= SourceIndex,                          % Exclude source house
+            Stones > 0                                     % Only squares with stones
+        ),
+        ValidStacks
     ),
-    (   StoneCounts \= [] % Check if there are valid stacks
-    ->  min_list(StoneCounts, Min), % Find the minimum number of stones greater than 0
+    (   ValidStacks \= [] % Check if there are valid stacks
+    ->  % Find minimum stone count among valid stacks
+        findall(Stones, member([_, Stones], ValidStacks), StoneCounts),
+        min_list(StoneCounts, MinStones),
+        % Get indices of all stacks with minimum stones
         findall(
             Index,
-            (   nth1(Index, FlatBoard, square(Min, none)), % Unoccupied stack with minimum stones
-                Index \= SourceIndex                       % Exclude the source square
-            ),
+            member([Index, MinStones], ValidStacks),
             MinStacks
         )
     ;   MinStacks = [] % No valid stacks available
     ).
+
+% Helper predicate to flatten board while maintaining indices
+flatten_board_with_indices(Board, FlatBoard) :-
+    flatten(Board, FlatBoard).
 
 decrement_stone(Board, Index, Size, UpdatedBoard) :-
     index_to_coordinates(Index, Size, Row, Col),
