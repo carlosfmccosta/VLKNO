@@ -176,32 +176,114 @@ execute_move(Board, SourceIndex, DestIndex, Player, UpdatedBoard) :-
     board_size(Size),
     index_to_coordinates(SourceIndex, Size, SourceRow, SourceCol),
     index_to_coordinates(DestIndex, Size, DestRow, DestCol),
-    
+
     % Check if the move distance is valid
     (   valid_move_distance(SourceRow, SourceCol, DestRow, DestCol)
     ->  true
     ;   write('Invalid move: Pawns can only move one space in any direction!'), nl,
         fail
     ),
-    
+
     % Verify the source square contains the current players pawn
     nth1(SourceRow, Board, SourceRowList),
-    nth1(SourceCol, SourceRowList, square(_, CurrentPawn)),
+    nth1(SourceCol, SourceRowList, square(SourceStones, CurrentPawn)),
     validate_pawn(CurrentPawn, Player),
 
-    % Verify the destination square is empty
+    % Verify the destination square is empty and meets height conditions
     nth1(DestRow, Board, DestRowList),
-    nth1(DestCol, DestRowList, square(_, DestPawn)),
-    DestPawn = none,
+    nth1(DestCol, DestRowList, square(DestStones, DestPawn)),
+    DestPawn = none, % The destination must be unoccupied
+    (   abs(SourceStones - DestStones) =< 1 % Height condition
+    ->  true
+    ;   write('Invalid move: Destination stack height must be the same, 1 shorter, or 1 taller than the source stack!'), nl,
+        fail
+    ),
 
     % Remove the pawn from the source square
-    replace_nth(SourceRowList, SourceCol, square(1, none), UpdatedSourceRow),
+    replace_nth(SourceRowList, SourceCol, square(SourceStones, none), UpdatedSourceRow),
     replace_row(Board, SourceRow, UpdatedSourceRow, TempBoard),
 
     % Place the pawn in the destination square
     nth1(DestRow, TempBoard, DestRowList2),
-    replace_nth(DestRowList2, DestCol, square(1, Player), UpdatedDestRow),
-    replace_row(TempBoard, DestRow, UpdatedDestRow, UpdatedBoard).
+    replace_nth(DestRowList2, DestCol, square(DestStones, Player), UpdatedDestRow),
+    replace_row(TempBoard, DestRow, UpdatedDestRow, TempBoard2),
+
+    % Prompt the player to select a stack to decrement
+    write('Choose a stack index to remove a stone from: '), nl,
+    repeat,
+    read(DecrementIndex),
+    find_lowest_stone_stacks(TempBoard2, MinStacks),
+    (   member(DecrementIndex, MinStacks),
+        DecrementIndex \= SourceIndex,
+        is_stack_unoccupied(TempBoard2, DecrementIndex, Size)
+    ->  decrement_stone(TempBoard2, DecrementIndex, Size, TempBoard3),
+        ! % Exit the repeat loop on valid input
+    ;   write('Invalid choice. Ensure the stack has the lowest number of stones, is not the source square, and is unoccupied.'), nl,
+        fail
+    ),
+
+    % Prompt the player to select a stack to place a stone
+    write('Choose a stack index to place a stone on: '), nl,
+    repeat,
+    read(PlacementIndex),
+    (   PlacementIndex \= SourceIndex,
+        is_stack_unoccupied(TempBoard3, PlacementIndex, Size)
+    ->  add_stone(TempBoard3, PlacementIndex, Size, UpdatedBoard),
+        ! % Exit the repeat loop on valid input
+    ;   write('Invalid choice. You can only place a stone on an unoccupied house, not the source square.'), nl,
+        fail
+    ).
+
+find_lowest_stone_stacks(Board, MinStacks) :-
+    flatten(Board, FlatBoard), % Flatten the board into a single list
+    findall(Stones, (member(square(Stones, _), FlatBoard), Stones > 0), StoneCounts), % Exclude stones with 0
+    min_list(StoneCounts, Min), % Find the minimum number of stones greater than 0
+    findall(Index, nth1(Index, FlatBoard, square(Min, _)), MinStacks). % Find indices with the minimum stones
+
+decrement_stone(Board, Index, Size, UpdatedBoard) :-
+    index_to_coordinates(Index, Size, Row, Col),
+    nth1(Row, Board, RowList),
+    nth1(Col, RowList, square(Stones, Pawn)),
+    Stones > 0, % Ensure there are stones to remove
+    NewStones is Stones - 1,
+    replace_nth(RowList, Col, square(NewStones, Pawn), UpdatedRow),
+    replace_row(Board, Row, UpdatedRow, UpdatedBoard).
+
+% Base case: an empty list flattens to an empty list.
+flatten([], []).
+
+% Recursive case: If the head is a list, flatten it and concatenate with the flattened tail.
+flatten([Head|Tail], FlatList) :-
+    flatten(Head, FlatHead), % Flatten the head if it is a list
+    flatten(Tail, FlatTail), % Flatten the tail
+    append(FlatHead, FlatTail, FlatList).
+
+% Base case: If the head is not a list, simply add it to the result.
+flatten(Head, [Head]) :-
+    Head \= [], % Ensure its not an empty list
+    \+ is_list(Head). % Ensure its not a nested list
+
+% Base case: The minimum of a single-element list is the element itself.
+min_list([X], X).
+
+% Recursive case: Compare the head with the minimum of the tail.
+min_list([H|T], Min) :-
+    min_list(T, TailMin),
+    Min is min(H, TailMin).
+
+is_stack_unoccupied(Board, Index, Size) :-
+    index_to_coordinates(Index, Size, Row, Col),
+    nth1(Row, Board, RowList),
+    nth1(Col, RowList, square(_, Pawn)),
+    Pawn = none. % The stack is unoccupied if no pawn is present
+
+add_stone(Board, Index, Size, UpdatedBoard) :-
+    index_to_coordinates(Index, Size, Row, Col),
+    nth1(Row, Board, RowList),
+    nth1(Col, RowList, square(Stones, Pawn)),
+    NewStones is Stones + 1,
+    replace_nth(RowList, Col, square(NewStones, Pawn), UpdatedRow),
+    replace_row(Board, Row, UpdatedRow, UpdatedBoard).
 
 % Validate that the pawn belongs to the current player
 validate_pawn(player1, player1) :- !.  % White player can only move White pawns
