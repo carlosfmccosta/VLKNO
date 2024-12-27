@@ -41,13 +41,13 @@ handle_menu_choice(4) :-
 % Size Setting
 select_board_size :-
     write('Select the board size:'), nl,
-    write('1. Small (5x5)'), nl,
-    write('2. Medium (7x7)'), nl,
-    write('3. Large (9x9)'), nl,
+    write('1. Small (3x3)'), nl,
+    write('2. Medium (5x5)'), nl,
+    write('3. Large (7x7)'), nl,
     read(Choice),
-    (   Choice == 1 -> retractall(board_size(_)), assert(board_size(5)), write('Board size set to Small (5x5).'), nl
-    ;   Choice == 2 -> retractall(board_size(_)), assert(board_size(7)), write('Board size set to Medium (7x7).'), nl
-    ;   Choice == 3 -> retractall(board_size(_)), assert(board_size(9)), write('Board size set to Large (9x9).'), nl
+    (   Choice == 1 -> retractall(board_size(_)), assert(board_size(3)), write('Board size set to Small (3x3).'), nl
+    ;   Choice == 2 -> retractall(board_size(_)), assert(board_size(5)), write('Board size set to Medium (5x5).'), nl
+    ;   Choice == 3 -> retractall(board_size(_)), assert(board_size(7)), write('Board size set to Large (7x7).'), nl
     ;   write('Invalid choice. Returning to main menu.'), nl
     ).
 
