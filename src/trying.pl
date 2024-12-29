@@ -71,7 +71,7 @@ game_loop(GameState) :-
         nl
     ;
         % If game is not over, proceed with normal turn
-        GameState = [players([Player1, Player2]), board(Board), turn(CurrentPlayer)],
+        GameState = [players([Player1, _Player2]), board(_Board), turn(CurrentPlayer)],
         display_game(GameState),
         (CurrentPlayer = Player1 -> PlayerColor = white; PlayerColor = black),
         write('It\'s '), write(PlayerColor), write('\'s turn.'), nl,
@@ -419,11 +419,6 @@ update_cell(Board, Row, Col, NewValue, NewBoard) :-
     nth1(Row, Board, OldRow),
     replace_cell(OldRow, Col, NewValue, NewRow),
     replace_row(Board, Row, NewRow, NewBoard).
-
-% Replace a specific cell in a row
-replace_cell(Row, Col, NewValue, NewRow) :-
-    nth1(Col, Row, _, Rest), % Remove the old value
-    nth1(Col, NewRow, NewValue, Rest). % Insert the new value
 
 % Replace a specific row in the board
 replace_row(Board, Row, NewRow, NewBoard) :-
