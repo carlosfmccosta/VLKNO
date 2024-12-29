@@ -226,17 +226,19 @@ handle_stone_placement(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
     write('Choose the index of the stack to place a stone on: '), nl,
     read(StackIndex),
     index_to_coordinates(StackIndex, StackRow, StackCol, BoardSize),
-    (   within_board_bounds(Board, StackRow, StackCol, BoardSize) -> % Ensure the stack is within bounds
+    (   (PrevStackRow, PrevStackCol) \= (StackRow, StackCol), % Ensure the stack is not the one just left
+        within_board_bounds(Board, StackRow, StackCol, BoardSize) -> % Ensure the stack is within bounds
         nth1(StackRow, Board, Row),
         nth1(StackCol, Row, Cell),
         (   Cell = stone(Count), % Ensure the cell contains stones
+            Cell \= stone(0), % Ensure the cell is not empty
             \+ occupied_by_pawn(Board, StackRow, StackCol), % Ensure the stack is unoccupied
             \+ (StackRow = PrevStackRow, StackCol = PrevStackCol) -> % Ensure its not the stack just left
             NewCount is Count + 1,
             update_cell(Board, StackRow, StackCol, stone(NewCount), NewBoard),
             NewGameState = [players(Players), board(NewBoard), turn(CurrentPlayer)],
             write('Stone placed successfully!'), nl
-        ;   write('Invalid selection. You cannot place stones on the stack you just left or on occupied stacks. Try again.'), nl,
+        ;   write('Invalid selection. You cannot place stones on the stack you just left, in lava, or on occupied stacks. Try again.'), nl,
             handle_stone_placement(GameState, PrevStackRow, PrevStackCol, NewGameState)
         )
     ;   write('Invalid selection. Index is out of bounds. Try again.'), nl,
@@ -387,6 +389,7 @@ valid_moves(GameState, ListOfMoves) :-
             nth1(DC, DestRow, DestCell),
             \+ is_pawn(DestCell), % Exclude destinations occupied by pawns
             DestCell = stone(DestStones), % Ensure the destination is a stone
+            DestStones \= 0, % Ensure the destination has stones
             abs(DestStones - Stones) =< 1 % Height difference must be -1, 0, or +1
         ),
         ListOfMoves
