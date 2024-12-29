@@ -69,7 +69,8 @@ game_loop(GameState) :-
         nl, 
         write('Game over! The winner is: '), 
         write(Winner), 
-        nl
+        nl,
+        display_menu
     ;
         % If game is not over, proceed with normal turn
         GameState = [players([Player1, _Player2]), board(_Board), turn(CurrentPlayer)],
@@ -226,14 +227,12 @@ handle_stone_placement(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
     write('Choose the index of the stack to place a stone on: '), nl,
     read(StackIndex),
     index_to_coordinates(StackIndex, StackRow, StackCol, BoardSize),
-    (   (PrevStackRow, PrevStackCol) \= (StackRow, StackCol), % Ensure the stack is not the one just left
-        within_board_bounds(Board, StackRow, StackCol, BoardSize) -> % Ensure the stack is within bounds
+    (   within_board_bounds(Board, StackRow, StackCol, BoardSize) -> % Ensure the stack is within bounds
         nth1(StackRow, Board, Row),
         nth1(StackCol, Row, Cell),
         (   Cell = stone(Count), % Ensure the cell contains stones
             Cell \= stone(0), % Ensure the cell is not empty
             \+ occupied_by_pawn(Board, StackRow, StackCol), % Ensure the stack is unoccupied
-            \+ (StackRow = PrevStackRow, StackCol = PrevStackCol) -> % Ensure its not the stack just left
             NewCount is Count + 1,
             update_cell(Board, StackRow, StackCol, stone(NewCount), NewBoard),
             NewGameState = [players(Players), board(NewBoard), turn(CurrentPlayer)],
