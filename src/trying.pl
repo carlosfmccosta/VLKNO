@@ -51,12 +51,13 @@ ask_board_size(BoardSize) :-
     write('3. 7x7'), nl,
     write('Enter your choice (1-3): '),
     read(Choice),
-    (
-        Choice = 1 -> BoardSize = 3;
-        Choice = 3 -> BoardSize = 7;
-        BoardSize = 5  % Default is 5x5
-    ),
+    board_size_from_choice(Choice, BoardSize),
     nl, write('Selected board size: '), write(BoardSize), nl.
+
+% Helper predicate to map choices to board sizes
+board_size_from_choice(1, 3). % Choice 1 maps to 3x3
+board_size_from_choice(3, 7). % Choice 3 maps to 7x7
+board_size_from_choice(_, 5). % Any other input defaults to 5x5
 
 % Placeholder for game loop
 % This predicate will manage the game turns and transitions
@@ -73,7 +74,7 @@ game_loop(GameState) :-
         % If game is not over, proceed with normal turn
         GameState = [players([Player1, _Player2]), board(_Board), turn(CurrentPlayer)],
         display_game(GameState),
-        (CurrentPlayer = Player1 -> PlayerColor = white; PlayerColor = black),
+        current_player_info(Player1, _Player2, CurrentPlayer, PlayerColor, _Opponent),
         write('It\'s '), write(PlayerColor), write('\'s turn.'), nl,
         handle_input(GameState, PlayerColor, NewGameState),
         game_loop(NewGameState)
@@ -84,7 +85,7 @@ game_loop(GameState) :-
 game_over(GameState, Winner) :-
     % Extract the current player and their color
     GameState = [players([Player1, Player2]), board(Board), turn(CurrentPlayer)],
-    (CurrentPlayer = Player1 -> Color = white, Opponent = Player2; Color = black, Opponent = Player1),
+    current_player_info(Player1, Player2, CurrentPlayer, Color, Opponent),
 
     % Find both pawns of the current player
     findall((R, C), pawn_at(Board, R, C, Color), [(R1, C1), (R2, C2)]),
@@ -96,6 +97,10 @@ game_over(GameState, Winner) :-
 
     % Declare the opponent as the winner
     Winner = Opponent.
+
+
+current_player_info(Player1, Player2, Player1, white, Player2). % Player1s info: white, opponent is Player2
+current_player_info(Player1, Player2, Player2, black, Player1). % Player2s info: black, opponent is Player1
 
 % Finds pawns at a specific location on the board
 % pawn_at(+Board, -Row, -Col, +Color).
@@ -204,10 +209,16 @@ occupied_by_pawn(Board, RowIndex, ColIndex) :-
 custom_min_list([H|T], Min) :-
     custom_min_list(T, H, Min).
 
+% Base case: the list is empty, the current minimum is the result
 custom_min_list([], Min, Min).
+
+% Recursive case: choose the smaller value as the new minimum
 custom_min_list([H|T], CurrentMin, Min) :-
-    (H < CurrentMin -> NewMin = H; NewMin = CurrentMin),
-    custom_min_list(T, NewMin, Min).
+    H < CurrentMin,
+    custom_min_list(T, H, Min).
+custom_min_list([H|T], CurrentMin, Min) :-
+    H >= CurrentMin,
+    custom_min_list(T, CurrentMin, Min).
 
 handle_stone_placement(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
     GameState = [players(Players), board(Board), turn(CurrentPlayer)],
@@ -315,13 +326,14 @@ display_rows([Row | Rows], RowNum, BoardSize) :-
     NextRowNum is RowNum - 1,
     display_rows(Rows, NextRowNum, BoardSize).
 
-% Draws horizontal delimiters for the board
+% Base case: when N is 0, end the line
 draw_delimiters(0) :-
-    nl. % End the delimiter line
+    nl.
+
+% Recursive case: draw one delimiter and continue
 draw_delimiters(N) :-
     N > 0,
-    write('----------+'), % Each cell is 9 characters wide
-    (N =:= 1 -> write(''); true),
+    write('----------+'),
     N1 is N - 1,
     draw_delimiters(N1).
 
@@ -334,16 +346,23 @@ display_row([Cell | Cells], RowNum, BoardSize, ColNum) :-
     NextColNum is ColNum + 1,
     display_row(Cells, RowNum, BoardSize, NextColNum).
 
-format_cell(pawn(Color, Count), Index) :-
-    % Map internal representation to display representation
-    (Color = white -> DisplayColor = 'W'; Color = black -> DisplayColor = 'B'),
-    format(' ~|~`0t~d~2+.  ~d  ~w', [Index, Count, DisplayColor]). % Display index, stones, and player color
+% Format a cell containing a pawn
+format_cell(pawn(white, Count), Index) :-
+    format(' ~|~`0t~d~2+.  ~d  W', [Index, Count]). % White pawn
+format_cell(pawn(black, Count), Index) :-
+    format(' ~|~`0t~d~2+.  ~d  B', [Index, Count]). % Black pawn
+
+% Format a cell containing a stone
 format_cell(stone(Count), Index) :-
-    format(' ~|~`0t~d~2+.  ~d   ', [Index, Count]). % Display index and stones
+    format(' ~|~`0t~d~2+.  ~d   ', [Index, Count]).
+
+% Format an empty cell
 format_cell(empty, Index) :-
-    format(' ~|~`0t~d~2+.     ', [Index]). % Display index for empty cell
+    format(' ~|~`0t~d~2+.     ', [Index]).
+
+% Handle unknown cell types
 format_cell(_, _) :-
-    write('   ?   '). % Handle unknown cell types
+    write('   ?   '). % Default for unknown cells
 
 % Manually define between/3
 between(Low, High, Low) :- Low =< High.
@@ -381,18 +400,43 @@ valid_moves_for_pawn(GameState, SR, SC, ListOfMovesForPawn) :-
 % Helper predicate to check if a cell is occupied by a pawn
 is_pawn(pawn(_, _)).
 
-% Generates possible destinations for a given source
+% Generates orthogonal moves
+generate_destination(_Board, SR, SC, DR, SC, BoardSize) :-
+    DR is SR + 1,
+    within_board_bounds(_, DR, SC, BoardSize). % Move down
+
+generate_destination(_Board, SR, SC, DR, SC, BoardSize) :-
+    DR is SR - 1,
+    within_board_bounds(_, DR, SC, BoardSize). % Move up
+
+generate_destination(_Board, SR, SC, SR, DC, BoardSize) :-
+    DC is SC + 1,
+    within_board_bounds(_, SR, DC, BoardSize). % Move right
+
+generate_destination(_Board, SR, SC, SR, DC, BoardSize) :-
+    DC is SC - 1,
+    within_board_bounds(_, SR, DC, BoardSize). % Move left
+
+% Generates diagonal moves
 generate_destination(_Board, SR, SC, DR, DC, BoardSize) :-
-    % Orthogonal moves
-    DR is SR + 1, DC is SC, within_board_bounds(_, DR, DC, BoardSize); % Move down
-    DR is SR - 1, DC is SC, within_board_bounds(_, DR, DC, BoardSize); % Move up
-    DR is SR, DC is SC + 1, within_board_bounds(_, DR, DC, BoardSize); % Move right
-    DR is SR, DC is SC - 1, within_board_bounds(_, DR, DC, BoardSize); % Move left
-    % Diagonal moves
-    DR is SR + 1, DC is SC + 1, within_board_bounds(_, DR, DC, BoardSize); % Down-right
-    DR is SR + 1, DC is SC - 1, within_board_bounds(_, DR, DC, BoardSize); % Down-left
-    DR is SR - 1, DC is SC + 1, within_board_bounds(_, DR, DC, BoardSize); % Up-right
-    DR is SR - 1, DC is SC - 1, within_board_bounds(_, DR, DC, BoardSize). % Up-left
+    DR is SR + 1,
+    DC is SC + 1,
+    within_board_bounds(_, DR, DC, BoardSize). % Down-right
+
+generate_destination(_Board, SR, SC, DR, DC, BoardSize) :-
+    DR is SR + 1,
+    DC is SC - 1,
+    within_board_bounds(_, DR, DC, BoardSize). % Down-left
+
+generate_destination(_Board, SR, SC, DR, DC, BoardSize) :-
+    DR is SR - 1,
+    DC is SC + 1,
+    within_board_bounds(_, DR, DC, BoardSize). % Up-right
+
+generate_destination(_Board, SR, SC, DR, DC, BoardSize) :-
+    DR is SR - 1,
+    DC is SC - 1,
+    within_board_bounds(_, DR, DC, BoardSize). % Up-left
 
 move(GameState, move(SR, SC, DR, DC, _), NewGameState) :-
     GameState = [players([Player1, Player2]), board(Board), turn(CurrentPlayer)],
@@ -405,14 +449,13 @@ move(GameState, move(SR, SC, DR, DC, _), NewGameState) :-
     update_cell(TempBoard1, DR, DC, pawn(Color, Stones), NewBoard),
     
     % Switch the turn
-    (CurrentPlayer = Player1 -> NextPlayer = Player2; NextPlayer = Player1),
+    next_player(CurrentPlayer, [Player1, Player2], NextPlayer),
     
     % Update the game state
     NewGameState = [players([Player1, Player2]), board(NewBoard), turn(NextPlayer)].
 
-% Switch to the next player
-next_player(CurrentPlayer, [Player1, Player2], NextPlayer) :-
-    (CurrentPlayer = Player1 -> NextPlayer = Player2 ; NextPlayer = Player1).
+next_player(Player1, [Player1, Player2], Player2). % If the current player is Player1, switch to Player2
+next_player(Player2, [Player1, Player2], Player1). % If the current player is Player2, switch to Player1
 
 % Update a specific cell in the board
 update_cell(Board, Row, Col, NewValue, NewBoard) :-
