@@ -227,20 +227,21 @@ handle_stone_placement(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
     write('Choose the index of the stack to place a stone on: '), nl,
     read(StackIndex),
     index_to_coordinates(StackIndex, StackRow, StackCol, BoardSize),
-    (   within_board_bounds(Board, StackRow, StackCol, BoardSize) -> % Ensure the stack is within bounds
+    (   % Ensure the chosen stack is within bounds and is not the source stack
+        within_board_bounds(Board, StackRow, StackCol, BoardSize),
+        \+ (StackRow = PrevStackRow, StackCol = PrevStackCol) ->
         nth1(StackRow, Board, Row),
         nth1(StackCol, Row, Cell),
         (   Cell = stone(Count), % Ensure the cell contains stones
-            Cell \= stone(0), % Ensure the cell is not empty
             \+ occupied_by_pawn(Board, StackRow, StackCol), % Ensure the stack is unoccupied
             NewCount is Count + 1,
             update_cell(Board, StackRow, StackCol, stone(NewCount), NewBoard),
             NewGameState = [players(Players), board(NewBoard), turn(CurrentPlayer)],
             write('Stone placed successfully!'), nl
-        ;   write('Invalid selection. You cannot place stones on the stack you just left, in lava, or on occupied stacks. Try again.'), nl,
+        ;   write('Invalid selection. You cannot place stones on lava or occupied stacks. Try again.'), nl,
             handle_stone_placement(GameState, PrevStackRow, PrevStackCol, NewGameState)
         )
-    ;   write('Invalid selection. Index is out of bounds. Try again.'), nl,
+    ;   write('Invalid selection. You cannot place stones on the stack you just left. Try again.'), nl,
         handle_stone_placement(GameState, PrevStackRow, PrevStackCol, NewGameState)
     ).
 
@@ -443,12 +444,19 @@ generate_destination(_Board, SR, SC, DR, DC, BoardSize) :-
 move(GameState, move(SR, SC, DR, DC, _), NewGameState) :-
     GameState = [players([Player1, Player2]), board(Board), turn(CurrentPlayer)],
     
-    % Remove the pawn from the source cell
-    update_cell(Board, SR, SC, stone(1), TempBoard1),
+    % Retrieve the current pawn from the source cell
+    nth1(SR, Board, SourceRow),
+    nth1(SC, SourceRow, pawn(Color, Stones)),
     
-    % Place the pawn in the destination cell
-    nth1(SR, Board, Row), nth1(SC, Row, pawn(Color, Stones)),
-    update_cell(TempBoard1, DR, DC, pawn(Color, Stones), NewBoard),
+    % Retrieve the existing stone count at the destination cell
+    nth1(DR, Board, DestRow),
+    nth1(DC, DestRow, stone(DestStones)),
+    
+    % Place the pawn in the destination cell, preserving the number of stones
+    update_cell(Board, DR, DC, pawn(Color, DestStones), TempBoard1),
+    
+    % Remove the pawn from the source cell and revert it back to a stone with the same count
+    update_cell(TempBoard1, SR, SC, stone(Stones), NewBoard),
     
     % Switch the turn
     next_player(CurrentPlayer, [Player1, Player2], NextPlayer),
