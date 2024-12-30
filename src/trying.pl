@@ -15,8 +15,8 @@ display_menu :-
     nl,
     write('===== VLKNO Board Game ====='), nl,
     write('1. Human vs Human'), nl,
-    write('2. Human vs Computer'), nl,
-    write('3. Computer vs Human'), nl,
+    write('2. Human vs Computer - (You are white)'), nl,
+    write('3. Computer vs Human - (You are black)'), nl,
     write('4. Computer vs Computer'), nl,
     write('5. Exit'), nl,
     nl,
@@ -69,11 +69,13 @@ ask_ai_level(Level) :-
     write('2. Greedy Evaluation (Medium)'), nl,
     write('Enter your choice (1-2): '),
     read(Choice),
-    (   Choice = 1 -> Level = random
-    ;   Choice = 2 -> Level = greedy
-    ;   nl, write('Invalid choice. Defaulting to Random Moves (Easy).'), nl,
-        Level = random
-    ).
+    validate_ai_choice(Choice, Level).
+
+validate_ai_choice(1, random) :- !. % If choice is 1, set level to random
+validate_ai_choice(2, greedy) :- !. % If choice is 2, set level to greedy
+validate_ai_choice(_, Level) :- % For any other input, handle invalid case
+    nl, write('Invalid choice. Defaulting to Random Moves (Easy).'), nl,
+    Level = random.
 
 % Helper predicate to map choices to board sizes
 board_size_from_choice(1, 3). % Choice 1 maps to 3x3
@@ -149,7 +151,7 @@ game_loop(GameState) :-
         display_menu
     ;
         % Extract current player and check their type
-        GameState = [players([Player1, Player2]), board(Board), turn(CurrentPlayer)],
+        GameState = [players([Player1, Player2]), board(_Board), turn(CurrentPlayer)],
         current_player_info(Player1, Player2, CurrentPlayer, PlayerColor, _Opponent),
         display_game(GameState),
         (   CurrentPlayer = player(_, human, _) ->
@@ -397,7 +399,7 @@ occupied_by_pawn(Board, RowIndex, ColIndex) :-
 
 % Handles the AIs turn
 handle_ai_turn(GameState, Level, NewGameState) :-
-    GameState = [_, board(Board), turn(CurrentPlayer)],
+    GameState = [_, board(Board), turn(_CurrentPlayer)],
     write('Do you want the AI to proceed with its move? (y/n): '),    
     read(Confirmation),
     (   Confirmation = y ->
