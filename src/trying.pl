@@ -1,10 +1,14 @@
 :- use_module(library(lists)).
 
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% MENU AND GAME INITIALIZATION %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
 % Main predicate to start the game
 play :-
     display_menu.
 
-% Displays the main menu
+% Displays the main menu options to the user.
 display_menu :-
     nl,
     write('===== VLKNO Board Game ====='), nl,
@@ -36,14 +40,7 @@ handle_option(_) :-
     nl, write('Invalid option. Please try again.'), nl,
     display_menu.
 
-% Configures the game and initializes the game state
-configure_game(Player1Type, Player2Type, BoardSize) :-
-    initial_state([player1(player(white, Player1Type)), player2(player(black, Player2Type)), board_size(BoardSize)], GameState),
-    game_loop(GameState).
-
-default_board_size(5). % Default board size is 5x5
-
-% Asks the user to select the board size
+% Asks the user to choose the a board size
 ask_board_size(BoardSize) :-
     nl, write('Select the board size:'), nl,
     write('1. 3x3'), nl,
@@ -59,8 +56,65 @@ board_size_from_choice(1, 3). % Choice 1 maps to 3x3
 board_size_from_choice(3, 7). % Choice 3 maps to 7x7
 board_size_from_choice(_, 5). % Any other input defaults to 5x5
 
-% Placeholder for game loop
-% This predicate will manage the game turns and transitions
+% Configures the initial game state based on player types and board size.
+configure_game(Player1Type, Player2Type, BoardSize) :-
+    initial_state([player1(player(white, Player1Type)), player2(player(black, Player2Type)), board_size(BoardSize)], GameState),
+    game_loop(GameState).
+
+%%%%%%%%%%%%%%%%%%%%%%%%%
+% GAME STATE MANAGEMENT %
+%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% Initializes the game state with players, board, and turn.
+initial_state(GameConfig, GameState) :-
+    GameConfig = [player1(Player1), player2(Player2), board_size(BoardSize)],
+    create_board(BoardSize, Board),
+    place_pawns(Board, BoardSize, FinalBoard),
+    GameState = [players([Player1, Player2]), board(FinalBoard), turn(Player2)]. % Start with Player2 (Black)
+
+% Determines the next players turn.
+next_player(Player1, [Player1, Player2], Player2). % If the current player is Player1, switch to Player2
+next_player(Player2, [Player1, Player2], Player1). % If the current player is Player2, switch to Player1
+
+%%%%%%%%%%%%%%%%%%%%%%%%
+% BOARD INITIALIZATION %
+%%%%%%%%%%%%%%%%%%%%%%%%
+
+% Generates an empty board based on the board size.
+create_board(BoardSize, Board) :-
+    findall(Row, (between(1, BoardSize, _), create_row(BoardSize, Row)), Board).
+
+%  Places pawns in the corners of the board.
+place_pawns(Board, BoardSize, FinalBoard) :-
+    nth1(BoardSize, Board, TopRow), % Top row (displayed last)
+    nth1(1, Board, BottomRow), % Bottom row (displayed first)
+    replace_cell(TopRow, 1, pawn(white, 1), NewTopRow1), % Top-left corner (White, now reversed to BottomLeft)
+    replace_cell(NewTopRow1, BoardSize, pawn(black, 1), NewTopRowFinal), % Top-right corner (Black, now reversed to BottomRight)
+    replace_cell(BottomRow, 1, pawn(black, 1), NewBottomRow1), % Bottom-left corner (Black, now reversed to TopLeft)
+    replace_cell(NewBottomRow1, BoardSize, pawn(white, 1), NewBottomRowFinal), % Bottom-right corner (White, now reversed to TopRight)
+    replace_rows(Board, BoardSize, NewTopRowFinal, TempBoard), % Replace top row
+    replace_rows(TempBoard, 1, NewBottomRowFinal, FinalBoard). % Replace bottom row
+
+% Creates a single row for the board
+create_row(BoardSize, Row) :-
+    length(Row, BoardSize),
+    maplist(=(stone(1)), Row).
+
+% Replaces a cell in a row by index
+replace_cell(Row, Index, NewCell, NewRow) :-
+    nth1(Index, Row, _, Rest),
+    nth1(Index, NewRow, NewCell, Rest).
+
+% Replaces a row in the board by index
+replace_rows(Board, Index, NewRow, NewBoard) :-
+    nth1(Index, Board, _, Rest),
+    nth1(Index, NewBoard, NewRow, Rest).
+
+%%%%%%%%%%%%%
+% GAME LOOP %
+%%%%%%%%%%%%%
+
+% Main loop for managing game turns.
 game_loop(GameState) :-
     % Check if the game is over BEFORE displaying anything
     (game_over(GameState, Winner) ->
@@ -81,8 +135,7 @@ game_loop(GameState) :-
         game_loop(NewGameState)
     ).
 
-% Checks if the game is over based on both pawns having no valid moves
-% game_over(+GameState, -Winner).
+% Determines if the game is over and identifies the winner.
 game_over(GameState, Winner) :-
     % Extract the current player and their color
     GameState = [players([Player1, Player2]), board(Board), turn(CurrentPlayer)],
@@ -99,17 +152,20 @@ game_over(GameState, Winner) :-
     % Declare the opponent as the winner
     Winner = Opponent.
 
-
+% A helper function that determines the current player, their color, and identifies their opponent.
 current_player_info(Player1, Player2, Player1, white, Player2). % Player1s info: white, opponent is Player2
 current_player_info(Player1, Player2, Player2, black, Player1). % Player2s info: black, opponent is Player1
 
-% Finds pawns at a specific location on the board
-% pawn_at(+Board, -Row, -Col, +Color).
+% Helper function that finds pawns at a specific location on the board
 pawn_at(Board, Row, Col, Color) :-
     nth1(Row, Board, RowData),
     nth1(Col, RowData, pawn(Color, _)).
 
+%%%%%%%%%%%%%%%%%%%%%%
+% PLAYER INTERACTION %
+%%%%%%%%%%%%%%%%%%%%%%
 
+% Manages user input for selecting and moving pawns.
 handle_input(GameState, Color, PlayerColor) :-
     write('Enter the index of the pawn you want to move: '), nl,
     read(SourceIndex),
@@ -146,6 +202,64 @@ handle_input(GameState, Color, PlayerColor) :-
     ;   write('Invalid pawn selection. You can only move your own pawns ('), write(PlayerColor), write(').'), nl,
         handle_input(GameState, Color, PlayerColor) % Retry
     ).
+
+% Finds all valid moves for the current game state
+valid_moves(GameState, ListOfMoves) :-
+    GameState = [_, board(Board), _],
+    length(Board, BoardSize),
+    findall(
+        move(SR, SC, DR, DC, Stones),
+        (
+            nth1(SR, Board, Row),
+            nth1(SC, Row, Cell),
+            Cell = pawn(_, Stones), % Check if theres a pawn
+            generate_destination(Board, SR, SC, DR, DC, BoardSize), % Generate possible destinations
+            within_board_bounds(Board, DR, DC, BoardSize), % Ensure destination is within bounds
+            nth1(DR, Board, DestRow),
+            nth1(DC, DestRow, DestCell),
+            \+ is_pawn(DestCell), % Exclude destinations occupied by pawns
+            DestCell = stone(DestStones), % Ensure the destination is a stone
+            DestStones \= 0, % Ensure the destination has stones
+            abs(DestStones - Stones) =< 1 % Height difference must be -1, 0, or +1
+        ),
+        ListOfMoves
+    ).
+
+% Filters moves for a specific pawn
+valid_moves_for_pawn(GameState, SR, SC, ListOfMovesForPawn) :-
+    valid_moves(GameState, AllMoves),
+    include(move_for_pawn(SR, SC), AllMoves, ListOfMovesForPawn).
+
+% Executes a move and updates the game state.
+move(GameState, move(SR, SC, DR, DC, _), NewGameState) :-
+    GameState = [players([Player1, Player2]), board(Board), turn(CurrentPlayer)],
+    
+    % Retrieve the current pawn from the source cell
+    nth1(SR, Board, SourceRow),
+    nth1(SC, SourceRow, pawn(Color, Stones)),
+    
+    % Retrieve the existing stone count at the destination cell
+    nth1(DR, Board, DestRow),
+    nth1(DC, DestRow, stone(DestStones)),
+    
+    % Place the pawn in the destination cell, preserving the number of stones
+    update_cell(Board, DR, DC, pawn(Color, DestStones), TempBoard1),
+    
+    % Remove the pawn from the source cell and revert it back to a stone with the same count
+    update_cell(TempBoard1, SR, SC, stone(Stones), NewBoard),
+    
+    % Switch the turn
+    next_player(CurrentPlayer, [Player1, Player2], NextPlayer),
+    
+    % Update the game state
+    NewGameState = [players([Player1, Player2]), board(NewBoard), turn(NextPlayer)].
+
+% Helper predicate to filter moves for a specific pawn by its source position
+move_for_pawn(SR, SC, move(SR, SC, _, _, _)).
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% STACK AND STONE MANIPULATION %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 % Handles stone removal with shortest stacks and additional conditions
 handle_stone_removal(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
@@ -201,11 +315,6 @@ find_shortest_stacks(Board, BoardSize, PrevRow, PrevCol, ShortestStacks) :-
         )
     ).
 
-occupied_by_pawn(Board, RowIndex, ColIndex) :-
-    nth1(RowIndex, Board, Row),
-    nth1(ColIndex, Row, Cell),
-    Cell = pawn(_, _). % True if the cell contains a pawn.
-
 % Finds the minimum value in a list
 custom_min_list([H|T], Min) :-
     custom_min_list(T, H, Min).
@@ -221,6 +330,7 @@ custom_min_list([H|T], CurrentMin, Min) :-
     H >= CurrentMin,
     custom_min_list(T, CurrentMin, Min).
 
+% Handles placing stones on stacks.
 handle_stone_placement(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
     GameState = [players(Players), board(Board), turn(CurrentPlayer)],
     length(Board, BoardSize),
@@ -245,163 +355,17 @@ handle_stone_placement(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
         handle_stone_placement(GameState, PrevStackRow, PrevStackCol, NewGameState)
     ).
 
-% Helper predicate to filter moves for a specific pawn
-move_for_pawn(SR, SC, move(SR, SC, _, _, _)).
+% Helper function that checks if a specific cell on the board is occupied by any pawn.
+occupied_by_pawn(Board, RowIndex, ColIndex) :-
+    nth1(RowIndex, Board, Row),
+    nth1(ColIndex, Row, Cell),
+    Cell = pawn(_, _). % True if the cell contains a pawn.
 
-% Converts a single index to row and column coordinates
-index_to_coordinates(Index, Row, Col, BoardSize) :-
-    integer(Index), % Ensure the input is an integer
-    Row is (Index - 1) // BoardSize + 1,
-    Col is (Index - 1) mod BoardSize + 1.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% MOVEMENT AND VALIDATION %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-coordinates_to_index(Row, Col, Index, BoardSize) :-
-    integer(Row), % Ensure the input is an integer
-    integer(Col), % Ensure the input is an integer
-    Index is (Row - 1) * BoardSize + Col.
-
-
-% Checks if the row and column are within the bounds of the board
-within_board_bounds(_Board, Row, Col, BoardSize) :-
-    nonvar(Row), nonvar(Col), % Ensure Row and Col are instantiated
-    Row > 0, Row =< BoardSize, % Ensure Row is within bounds
-    Col > 0, Col =< BoardSize. % Ensure Col is within bounds
-    
-% Defines the initial state of the game
-initial_state(GameConfig, GameState) :-
-    GameConfig = [player1(Player1), player2(Player2), board_size(BoardSize)],
-    create_board(BoardSize, Board),
-    place_pawns(Board, BoardSize, FinalBoard),
-    GameState = [players([Player1, Player2]), board(FinalBoard), turn(Player2)]. % Start with Player2 (Black)
-
-% Creates the initial board configuration
-create_board(BoardSize, Board) :-
-    findall(Row, (between(1, BoardSize, _), create_row(BoardSize, Row)), Board).
-
-% Places pawns in the corners of the board
-place_pawns(Board, BoardSize, FinalBoard) :-
-    nth1(BoardSize, Board, TopRow), % Top row (displayed last)
-    nth1(1, Board, BottomRow), % Bottom row (displayed first)
-    replace_cell(TopRow, 1, pawn(white, 1), NewTopRow1), % Top-left corner (White, now reversed to BottomLeft)
-    replace_cell(NewTopRow1, BoardSize, pawn(black, 1), NewTopRowFinal), % Top-right corner (Black, now reversed to BottomRight)
-    replace_cell(BottomRow, 1, pawn(black, 1), NewBottomRow1), % Bottom-left corner (Black, now reversed to TopLeft)
-    replace_cell(NewBottomRow1, BoardSize, pawn(white, 1), NewBottomRowFinal), % Bottom-right corner (White, now reversed to TopRight)
-    replace_rows(Board, BoardSize, NewTopRowFinal, TempBoard), % Replace top row
-    replace_rows(TempBoard, 1, NewBottomRowFinal, FinalBoard). % Replace bottom row
-
-% Replaces a cell in a row by index
-replace_cell(Row, Index, NewCell, NewRow) :-
-    nth1(Index, Row, _, Rest),
-    nth1(Index, NewRow, NewCell, Rest).
-
-% Replaces a row in the board by index
-replace_rows(Board, Index, NewRow, NewBoard) :-
-    nth1(Index, Board, _, Rest),
-    nth1(Index, NewBoard, NewRow, Rest).
-
-% Creates a single row for the board
-create_row(BoardSize, Row) :-
-    length(Row, BoardSize),
-    maplist(=(stone(1)), Row).
-
-% Displays the current game state
-display_game(GameState) :-
-    GameState = [players(_Players), board(Board), _Turn],
-    nl, write('===== VLKNO Board ====='), nl,
-    nl,
-    display_board(Board).
-
-% Displays the board row by row
-display_board(Board) :-
-    length(Board, BoardSize),
-    write('+'), draw_delimiters(BoardSize), % Top delimiter
-    reverse(Board, ReversedBoard), % Reverse the order of rows
-    display_rows(ReversedBoard, BoardSize, BoardSize).
-
-% Displays all rows of the board
-display_rows([], _, _) :- true. % Do nothing for an empty list
-display_rows([Row], RowNum, BoardSize) :- % Handle the last row separately
-    write('|'), display_row(Row, RowNum, BoardSize, 1), % Display the last row
-    nl, write('+'), draw_delimiters(BoardSize). % Final bottom delimiter
-display_rows([Row | Rows], RowNum, BoardSize) :-
-    write('|'), display_row(Row, RowNum, BoardSize, 1), % Display the row
-    nl, write('+'), draw_delimiters(BoardSize), % Add row delimiter
-    NextRowNum is RowNum - 1,
-    display_rows(Rows, NextRowNum, BoardSize).
-
-% Base case: when N is 0, end the line
-draw_delimiters(0) :-
-    nl.
-
-% Recursive case: draw one delimiter and continue
-draw_delimiters(N) :-
-    N > 0,
-    write('----------+'),
-    N1 is N - 1,
-    draw_delimiters(N1).
-
-% Displays a single row
-display_row([], _, _, _) :- true. % No extra `|` at the end of the row
-display_row([Cell | Cells], RowNum, BoardSize, ColNum) :-
-    Index is (RowNum - 1) * BoardSize + ColNum,
-    format_cell(Cell, Index), % Display the cell content
-    write('|'), % End each cell with a vertical line
-    NextColNum is ColNum + 1,
-    display_row(Cells, RowNum, BoardSize, NextColNum).
-
-% Format a cell containing a pawn
-format_cell(pawn(white, Count), Index) :-
-    format(' ~|~`0t~d~2+.  ~d  W', [Index, Count]). % White pawn
-format_cell(pawn(black, Count), Index) :-
-    format(' ~|~`0t~d~2+.  ~d  B', [Index, Count]). % Black pawn
-
-% Format a cell containing a stone
-format_cell(stone(Count), Index) :-
-    format(' ~|~`0t~d~2+.  ~d   ', [Index, Count]).
-
-% Format an empty cell
-format_cell(empty, Index) :-
-    format(' ~|~`0t~d~2+.     ', [Index]).
-
-% Handle unknown cell types
-format_cell(_, _) :-
-    write('   ?   '). % Default for unknown cells
-
-% Manually define between/3
-between(Low, High, Low) :- Low =< High.
-between(Low, High, Value) :-
-    Low < High,
-    Next is Low + 1,
-    between(Next, High, Value).
-
-% Finds all valid moves for the current game state
-valid_moves(GameState, ListOfMoves) :-
-    GameState = [_, board(Board), _],
-    length(Board, BoardSize),
-    findall(
-        move(SR, SC, DR, DC, Stones),
-        (
-            nth1(SR, Board, Row),
-            nth1(SC, Row, Cell),
-            Cell = pawn(_, Stones), % Check if theres a pawn
-            generate_destination(Board, SR, SC, DR, DC, BoardSize), % Generate possible destinations
-            within_board_bounds(Board, DR, DC, BoardSize), % Ensure destination is within bounds
-            nth1(DR, Board, DestRow),
-            nth1(DC, DestRow, DestCell),
-            \+ is_pawn(DestCell), % Exclude destinations occupied by pawns
-            DestCell = stone(DestStones), % Ensure the destination is a stone
-            DestStones \= 0, % Ensure the destination has stones
-            abs(DestStones - Stones) =< 1 % Height difference must be -1, 0, or +1
-        ),
-        ListOfMoves
-    ).
-
-% Filters moves for a specific pawn
-valid_moves_for_pawn(GameState, SR, SC, ListOfMovesForPawn) :-
-    valid_moves(GameState, AllMoves),
-    include(move_for_pawn(SR, SC), AllMoves, ListOfMovesForPawn).
-
-% Helper predicate to check if a cell is occupied by a pawn
-is_pawn(pawn(_, _)).
+% Generates potential destinations for a pawn.
 
 % Generates orthogonal moves
 generate_destination(_Board, SR, SC, DR, SC, BoardSize) :-
@@ -441,31 +405,107 @@ generate_destination(_Board, SR, SC, DR, DC, BoardSize) :-
     DC is SC - 1,
     within_board_bounds(_, DR, DC, BoardSize). % Up-left
 
-move(GameState, move(SR, SC, DR, DC, _), NewGameState) :-
-    GameState = [players([Player1, Player2]), board(Board), turn(CurrentPlayer)],
-    
-    % Retrieve the current pawn from the source cell
-    nth1(SR, Board, SourceRow),
-    nth1(SC, SourceRow, pawn(Color, Stones)),
-    
-    % Retrieve the existing stone count at the destination cell
-    nth1(DR, Board, DestRow),
-    nth1(DC, DestRow, stone(DestStones)),
-    
-    % Place the pawn in the destination cell, preserving the number of stones
-    update_cell(Board, DR, DC, pawn(Color, DestStones), TempBoard1),
-    
-    % Remove the pawn from the source cell and revert it back to a stone with the same count
-    update_cell(TempBoard1, SR, SC, stone(Stones), NewBoard),
-    
-    % Switch the turn
-    next_player(CurrentPlayer, [Player1, Player2], NextPlayer),
-    
-    % Update the game state
-    NewGameState = [players([Player1, Player2]), board(NewBoard), turn(NextPlayer)].
+% Helper predicate to check if a cell is occupied by a pawn
+is_pawn(pawn(_, _)).
 
-next_player(Player1, [Player1, Player2], Player2). % If the current player is Player1, switch to Player2
-next_player(Player2, [Player1, Player2], Player1). % If the current player is Player2, switch to Player1
+% Checks if the row and column are within the bounds of the board
+within_board_bounds(_Board, Row, Col, BoardSize) :-
+    nonvar(Row), nonvar(Col), % Ensure Row and Col are instantiated
+    Row > 0, Row =< BoardSize, % Ensure Row is within bounds
+    Col > 0, Col =< BoardSize. % Ensure Col is within bounds
+
+%%%%%%%%%%%%%%%%%%%%%
+% DISPLAY FUNCTIONS %
+%%%%%%%%%%%%%%%%%%%%%
+
+% Displays the current game state, including the board
+display_game(GameState) :-
+    GameState = [players(_Players), board(Board), _Turn],
+    nl, write('===== VLKNO Board ====='), nl,
+    nl,
+    display_board(Board).
+
+% Displays the board row by row
+display_board(Board) :-
+    length(Board, BoardSize),
+    write('+'), draw_delimiters(BoardSize), % Top delimiter
+    reverse(Board, ReversedBoard), % Reverse the order of rows
+    display_rows(ReversedBoard, BoardSize, BoardSize).
+
+% Recursively displays each row
+display_rows([], _, _) :- true. % Do nothing for an empty list
+display_rows([Row], RowNum, BoardSize) :- % Handle the last row separately
+    write('|'), display_row(Row, RowNum, BoardSize, 1), % Display the last row
+    nl, write('+'), draw_delimiters(BoardSize). % Final bottom delimiter
+display_rows([Row | Rows], RowNum, BoardSize) :-
+    write('|'), display_row(Row, RowNum, BoardSize, 1), % Display the row
+    nl, write('+'), draw_delimiters(BoardSize), % Add row delimiter
+    NextRowNum is RowNum - 1,
+    display_rows(Rows, NextRowNum, BoardSize).
+
+% Draws horizontal delimiters between rows.
+% Base case: when N is 0, end the line
+draw_delimiters(0) :-
+    nl.
+
+% Recursive case: draw one delimiter and continue
+draw_delimiters(N) :-
+    N > 0,
+    write('----------+'),
+    N1 is N - 1,
+    draw_delimiters(N1).
+
+% Displays a single row
+display_row([], _, _, _) :- true. % No extra `|` at the end of the row
+display_row([Cell | Cells], RowNum, BoardSize, ColNum) :-
+    Index is (RowNum - 1) * BoardSize + ColNum,
+    format_cell(Cell, Index), % Display the cell content
+    write('|'), % End each cell with a vertical line
+    NextColNum is ColNum + 1,
+    display_row(Cells, RowNum, BoardSize, NextColNum).
+
+% Formats individual cells for display
+
+% Format a cell containing a pawn
+format_cell(pawn(white, Count), Index) :-
+    format(' ~|~`0t~d~2+.  ~d  W', [Index, Count]). % White pawn
+format_cell(pawn(black, Count), Index) :-
+    format(' ~|~`0t~d~2+.  ~d  B', [Index, Count]). % Black pawn
+
+% Format a cell containing a stone
+format_cell(stone(Count), Index) :-
+    format(' ~|~`0t~d~2+.  ~d   ', [Index, Count]).
+
+% Format an empty cell
+format_cell(empty, Index) :-
+    format(' ~|~`0t~d~2+.     ', [Index]).
+
+% Handle unknown cell types
+format_cell(_, _) :-
+    write('   ?   '). % Default for unknown cells
+
+%%%%%%%%%%%%%
+% UTILITIES %
+%%%%%%%%%%%%%
+
+% Manually define between/3
+between(Low, High, Low) :- Low =< High.
+between(Low, High, Value) :-
+    Low < High,
+    Next is Low + 1,
+    between(Next, High, Value).
+
+% Converts a single index to row and column coordinates
+index_to_coordinates(Index, Row, Col, BoardSize) :-
+    integer(Index), % Ensure the input is an integer
+    Row is (Index - 1) // BoardSize + 1,
+    Col is (Index - 1) mod BoardSize + 1.
+
+% Converts row and column coordinates to an index
+coordinates_to_index(Row, Col, Index, BoardSize) :-
+    integer(Row), % Ensure the input is an integer
+    integer(Col), % Ensure the input is an integer
+    Index is (Row - 1) * BoardSize + Col.
 
 % Update a specific cell in the board
 update_cell(Board, Row, Col, NewValue, NewBoard) :-
