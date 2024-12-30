@@ -1,4 +1,6 @@
 :- use_module(library(lists)).
+:- use_module(library(random)).
+
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % MENU AND GAME INITIALIZATION %
@@ -14,8 +16,9 @@ display_menu :-
     write('===== VLKNO Board Game ====='), nl,
     write('1. Human vs Human'), nl,
     write('2. Human vs Computer'), nl,
-    write('3. Computer vs Computer'), nl,
-    write('4. Exit'), nl,
+    write('3. Computer vs Human'), nl,
+    write('4. Computer vs Computer'), nl,
+    write('5. Exit'), nl,
     nl,
     write('Choose an option: '),
     read(Option),
@@ -25,16 +28,24 @@ display_menu :-
 handle_option(1) :-
     nl, write('Starting Human vs Human game...'), nl,
     ask_board_size(BoardSize),
-    configure_game(human, human, BoardSize).
+    configure_game(human, computer, BoardSize).
 handle_option(2) :-
     nl, write('Starting Human vs Computer game...'), nl,
     ask_board_size(BoardSize),
-    configure_game(human, computer, BoardSize).
+    ask_ai_level(Level), % Prompt for AI level
+    configure_game(human, computer, BoardSize, none, Level).
 handle_option(3) :-
+    nl, write('Starting Computer vs Human game...'), nl,
+    ask_board_size(BoardSize),
+    ask_ai_level(Level), % Prompt for AI level
+    configure_game(computer, human, BoardSize, Level, none).
+handle_option(4) :-
     nl, write('Starting Computer vs Computer game...'), nl,
     ask_board_size(BoardSize),
-    configure_game(computer, computer, BoardSize).
-handle_option(4) :-
+    ask_ai_level(Level1), % Prompt for AI levels for both players
+    ask_ai_level(Level2),
+    configure_game(computer, computer, BoardSize, Level1, Level2).
+handle_option(5) :-
     nl, write('Exiting the game. Goodbye!'), nl, !.
 handle_option(_) :-
     nl, write('Invalid option. Please try again.'), nl,
@@ -50,6 +61,19 @@ ask_board_size(BoardSize) :-
     read(Choice),
     board_size_from_choice(Choice, BoardSize),
     nl, write('Selected board size: '), write(BoardSize), nl.
+
+% Asks the user to choose the AI level
+ask_ai_level(Level) :-
+    nl, write('Select AI level:'), nl,
+    write('1. Random Moves (Easy)'), nl,
+    write('2. Greedy Evaluation (Medium)'), nl,
+    write('Enter your choice (1-2): '),
+    read(Choice),
+    (   Choice = 1 -> Level = random
+    ;   Choice = 2 -> Level = greedy
+    ;   nl, write('Invalid choice. Defaulting to Random Moves (Easy).'), nl,
+        Level = random
+    ).
 
 % Helper predicate to map choices to board sizes
 board_size_from_choice(1, 3). % Choice 1 maps to 3x3
