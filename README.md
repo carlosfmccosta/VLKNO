@@ -1,5 +1,36 @@
 # PFL TP2 - T16_G14
-##  Identification of the topic, Group Members And Their Contributions
-Game - VLKNO <br>
+##  Identificação do jogo, grupo e contribuição 
+Jogo - VLKNO <br>
 Carlos Ferreira Marta Carreira da Costa (202205908) <br>
 Paulo Jorge Machado Coutinho (202205692) <br>
+
+## Instalação e Execução
+
+Para jogar o jogo VLKNO é necessário fazer download de *PFL_TP2_T16_VLKNO_9.zip* e extrair os ficheiros presentes. Deverá depois ir para o diretório da pasta *src* e consultar o ficheiro game.pl pela interface do SICStus 4.9.0. <br>
+O jogo começa com o predicado play/0 (? - play.)
+
+## Descrição do jogo
+
+As regras do jogo foram retiradas do seguinte link: [VLKNO Rulebook v1.2 (PDF)](https://s3.amazonaws.com/geekdo-files.com/bgg396980?response-content-disposition=inline%3B%20filename%3D%22VLKNO_Rulebook_v1.2_pdf.pdf%22&response-content-type=application%2Fpdf&X-Amz-Content-Sha256=UNSIGNED-PAYLOAD&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAJYFNCT7FKCE4O6TA%2F20241230%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20241230T191226Z&X-Amz-SignedHeaders=host&X-Amz-Expires=120&X-Amz-Signature=f1a0d4ba036d92b56d2c82aa15e0e60ba98aa16a1b09e6afec7a6d2a9e9fdc95). <br>
+VLKNO é um jogo para duas pessoas, cada uma com dois peões posicionados nas diagonais opostas do tabuleiro. Os turnos variam entre os jogadores, sendo cada um composto por três passos:
+
+- Mover um peão para um espaço permitido no tabuleiro;
+- Recolher uma pedra de uma das *stacks* com menos pedras;
+- Colocar essa pedra numa *stack*.
+
+O jogo acaba quando um jogador não conseguir realizar um destes passos, sendo o vencedor o outro jogador.
+
+## Considerações para extensões do jogo
+
+## Lógica do jogo
+### Representação Configuração do Jogo
+
+### Representação Interna do Estado do Jogo
+
+### Representação dos movimentos
+
+### Interação do User
+
+## Conclusões
+
+## Bibliografia
