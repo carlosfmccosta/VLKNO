@@ -28,7 +28,7 @@ display_menu :-
 handle_option(1) :-
     nl, write('Starting Human vs Human game...'), nl,
     ask_board_size(BoardSize),
-    configure_game(human, computer, BoardSize).
+    configure_game(human, human, BoardSize, none, none).
 handle_option(2) :-
     nl, write('Starting Human vs Computer game...'), nl,
     ask_board_size(BoardSize),
@@ -80,9 +80,11 @@ board_size_from_choice(1, 3). % Choice 1 maps to 3x3
 board_size_from_choice(3, 7). % Choice 3 maps to 7x7
 board_size_from_choice(_, 5). % Any other input defaults to 5x5
 
-% Configures the initial game state based on player types and board size.
-configure_game(Player1Type, Player2Type, BoardSize) :-
-    initial_state([player1(player(white, Player1Type)), player2(player(black, Player2Type)), board_size(BoardSize)], GameState),
+% Configures the initial game state based on player types, board size, and AI levels.
+configure_game(Player1Type, Player2Type, BoardSize, Level1, Level2) :-
+    initial_state([player1(player(white, Player1Type, Level1)), 
+                   player2(player(black, Player2Type, Level2)), 
+                   board_size(BoardSize)], GameState),
     game_loop(GameState).
 
 %%%%%%%%%%%%%%%%%%%%%%%%%
@@ -138,24 +140,25 @@ replace_rows(Board, Index, NewRow, NewBoard) :-
 % GAME LOOP %
 %%%%%%%%%%%%%
 
-% Main loop for managing game turns.
+% Main loop for managing game turns
 game_loop(GameState) :-
-    % Check if the game is over BEFORE displaying anything
     (game_over(GameState, Winner) ->
-        % If game is over, just display final board and winner
+        % If the game is over, display the winner
         display_game(GameState),
-        nl, 
-        write('Game over! The winner is: '), 
-        write(Winner), 
-        nl,
+        nl, write('Game over! The winner is: '), write(Winner), nl,
         display_menu
     ;
-        % If game is not over, proceed with normal turn
-        GameState = [players([Player1, _Player2]), board(_Board), turn(CurrentPlayer)],
+        % Extract current player and check their type
+        GameState = [players([Player1, Player2]), board(Board), turn(CurrentPlayer)],
+        current_player_info(Player1, Player2, CurrentPlayer, PlayerColor, _Opponent),
         display_game(GameState),
-        current_player_info(Player1, _Player2, CurrentPlayer, PlayerColor, _Opponent),
-        write('It\'s '), write(PlayerColor), write('\'s turn.'), nl,
-        handle_input(GameState, PlayerColor, NewGameState),
+        (   CurrentPlayer = player(_, human, _) ->
+            write('It\'s '), write(PlayerColor), write('\'s turn (Human).'), nl,
+            handle_input(GameState, PlayerColor, NewGameState)
+        ;   CurrentPlayer = player(_, computer, Level) ->
+            write('It\'s '), write(PlayerColor), write('\'s turn (Computer, Level '), write(Level), write(').'), nl,
+            handle_ai_turn(GameState, Level, NewGameState)
+        ),
         game_loop(NewGameState)
     ).
 
@@ -229,14 +232,15 @@ handle_input(GameState, Color, PlayerColor) :-
 
 % Finds all valid moves for the current game state
 valid_moves(GameState, ListOfMoves) :-
-    GameState = [_, board(Board), _],
+    GameState = [players([Player1, Player2]), board(Board), turn(CurrentPlayer)],
+    current_player_info(Player1, Player2, CurrentPlayer, PlayerColor, _Opponent), % Get current players color
     length(Board, BoardSize),
     findall(
         move(SR, SC, DR, DC, Stones),
         (
             nth1(SR, Board, Row),
             nth1(SC, Row, Cell),
-            Cell = pawn(_, Stones), % Check if theres a pawn
+            Cell = pawn(PlayerColor, Stones), % Ensure the pawn matches the players color
             generate_destination(Board, SR, SC, DR, DC, BoardSize), % Generate possible destinations
             within_board_bounds(Board, DR, DC, BoardSize), % Ensure destination is within bounds
             nth1(DR, Board, DestRow),
@@ -361,29 +365,126 @@ handle_stone_placement(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
     write('Choose the index of the stack to place a stone on: '), nl,
     read(StackIndex),
     index_to_coordinates(StackIndex, StackRow, StackCol, BoardSize),
-    (   % Ensure the chosen stack is within bounds and is not the source stack
+    (   % Ensure the chosen stack is valid and not the source stack
         within_board_bounds(Board, StackRow, StackCol, BoardSize),
         \+ (StackRow = PrevStackRow, StackCol = PrevStackCol) ->
         nth1(StackRow, Board, Row),
         nth1(StackCol, Row, Cell),
         (   Cell = stone(Count), % Ensure the cell contains stones
+            Count > 0, % Ensure the stack has at least 1 stone
             \+ occupied_by_pawn(Board, StackRow, StackCol), % Ensure the stack is unoccupied
             NewCount is Count + 1,
             update_cell(Board, StackRow, StackCol, stone(NewCount), NewBoard),
             NewGameState = [players(Players), board(NewBoard), turn(CurrentPlayer)],
             write('Stone placed successfully!'), nl
-        ;   write('Invalid selection. You cannot place stones on lava or occupied stacks. Try again.'), nl,
+        ;   write('Invalid selection. You cannot place stones on empty stacks or occupied stacks. Try again.'), nl,
             handle_stone_placement(GameState, PrevStackRow, PrevStackCol, NewGameState)
         )
     ;   write('Invalid selection. You cannot place stones on the stack you just left. Try again.'), nl,
         handle_stone_placement(GameState, PrevStackRow, PrevStackCol, NewGameState)
     ).
 
+
 % Helper function that checks if a specific cell on the board is occupied by any pawn.
 occupied_by_pawn(Board, RowIndex, ColIndex) :-
     nth1(RowIndex, Board, Row),
     nth1(ColIndex, Row, Cell),
     Cell = pawn(_, _). % True if the cell contains a pawn.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% STACK AND STONE MANIPULATION AI %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% Handles the AIs turn
+handle_ai_turn(GameState, Level, NewGameState) :-
+    GameState = [_, board(Board), turn(CurrentPlayer)],
+    write('Do you want the AI to proceed with its move? (y/n): '),    
+    read(Confirmation),
+    (   Confirmation = y ->
+        % Step 1: Select and perform a move
+        choose_move(GameState, Level, Move),
+        Move = move(SR, SC, DR, DC, _), % Extract move details
+        length(Board, BoardSize),
+        coordinates_to_index(SR, SC, SourceIndex, BoardSize),
+        coordinates_to_index(DR, DC, DestinationIndex, BoardSize),
+        write('The computer moved its pawn from index '), write(SourceIndex),
+        write(' to index '), write(DestinationIndex), write('.'), nl,
+        move(GameState, Move, TempGameState),
+
+        % Step 2: AI removes a stone
+        handle_stone_removal_ai(TempGameState, DR, DC, TempGameState2),
+
+        % Step 3: AI places a stone
+        handle_stone_placement_ai(TempGameState2, DR, DC, NewGameState)
+    ;   write('AI move canceled. Returning to the main menu.'), nl,
+        display_menu, % Return to the menu
+        fail % Stop the game loop
+    ).
+
+choose_move(GameState, random, Move) :-
+    valid_moves(GameState, Moves), % Get all valid moves
+    (   Moves = [] -> % No valid moves
+        write('No valid moves available for AI.'), nl, fail
+    ;   random_member(Move, Moves) % Choose a random move
+    ).
+
+% Handles stone removal for the AI
+handle_stone_removal_ai(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
+    GameState = [players(Players), board(Board), turn(CurrentPlayer)],
+    length(Board, BoardSize),
+    find_shortest_stacks(Board, BoardSize, PrevStackRow, PrevStackCol, ShortestStacks), % Get valid shortest stacks
+    exclude_stack(ShortestStacks, PrevStackRow, PrevStackCol, BoardSize, FilteredStacks),
+    write('DEBUG: Stacks available for AI to remove stones: '), write(FilteredStacks), nl, % Display available stacks
+    (   FilteredStacks = [] -> % If no valid stacks
+        write('DEBUG: No valid stacks for AI to remove stones.'), nl,
+        NewGameState = GameState % No changes, continue the game
+    ;   random_member(StackIndex, FilteredStacks), % Randomly choose one of the valid shortest stacks
+        index_to_coordinates(StackIndex, StackRow, StackCol, BoardSize),
+        nth1(StackRow, Board, Row),
+        nth1(StackCol, Row, Cell),
+        Cell = stone(Count),
+        NewCount is Count - 1,
+        update_cell(Board, StackRow, StackCol, stone(NewCount), NewBoard),
+        NewGameState = [players(Players), board(NewBoard), turn(CurrentPlayer)],
+        write('DEBUG: The computer removed a stone from stack index '), write(StackIndex), write('.'), nl
+    ).
+
+
+% Handles stone placement for the AI
+handle_stone_placement_ai(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
+    GameState = [players(Players), board(Board), turn(CurrentPlayer)],
+    length(Board, BoardSize),
+    findall(
+        StackIndex,
+        (
+            between(1, BoardSize, RowIndex),
+            nth1(RowIndex, Board, Row),
+            between(1, BoardSize, ColIndex),
+            nth1(ColIndex, Row, Cell),
+            Cell = stone(Count), % Ensure the cell contains stones
+            Count > 0, % Ensure the stack has at least 1 stone
+            coordinates_to_index(RowIndex, ColIndex, StackIndex, BoardSize),
+            \+ (RowIndex = PrevStackRow, ColIndex = PrevStackCol), % Exclude the source stack
+            \+ occupied_by_pawn(Board, RowIndex, ColIndex) % Ensure the stack is unoccupied
+        ),
+        ValidStacks
+    ),
+    write('DEBUG: Stacks available for AI to place stones: '), write(ValidStacks), nl, % Display available stacks
+    (   ValidStacks = [] -> % No valid stacks to place stones
+        write('DEBUG: No valid stacks for AI to place stones.'), nl,
+        NewGameState = GameState
+    ;   random_member(StackIndex, ValidStacks), % Randomly choose a valid stack
+        index_to_coordinates(StackIndex, StackRow, StackCol, BoardSize),
+        write('DEBUG: The computer is placing a stone on index '), write(StackIndex), write('.'), nl,
+        nth1(StackRow, Board, Row),
+        nth1(StackCol, Row, Cell),
+        Cell = stone(Count),
+        NewCount is Count + 1,
+        update_cell(Board, StackRow, StackCol, stone(NewCount), NewBoard),
+        NewGameState = [players(Players), board(NewBoard), turn(CurrentPlayer)],
+        write('DEBUG: Stone placed successfully!'), nl
+    ).
+
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%
 % MOVEMENT AND VALIDATION %
