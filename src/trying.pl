@@ -412,10 +412,10 @@ handle_ai_turn(GameState, Level, NewGameState) :-
         move(GameState, Move, TempGameState),
 
         % Step 2: AI removes a stone
-        handle_stone_removal_ai(TempGameState, DR, DC, TempGameState2),
+        handle_stone_removal_ai(TempGameState, SR, SC, TempGameState2),
 
         % Step 3: AI places a stone
-        handle_stone_placement_ai(TempGameState2, DR, DC, NewGameState)
+        handle_stone_placement_ai(TempGameState2, SR, SC, NewGameState)
     ;   write('AI move canceled. Returning to the main menu.'), nl,
         display_menu, % Return to the menu
         fail % Stop the game loop
@@ -434,9 +434,7 @@ handle_stone_removal_ai(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
     length(Board, BoardSize),
     find_shortest_stacks(Board, BoardSize, PrevStackRow, PrevStackCol, ShortestStacks), % Get valid shortest stacks
     exclude_stack(ShortestStacks, PrevStackRow, PrevStackCol, BoardSize, FilteredStacks),
-    write('DEBUG: Stacks available for AI to remove stones: '), write(FilteredStacks), nl, % Display available stacks
     (   FilteredStacks = [] -> % If no valid stacks
-        write('DEBUG: No valid stacks for AI to remove stones.'), nl,
         NewGameState = GameState % No changes, continue the game
     ;   random_member(StackIndex, FilteredStacks), % Randomly choose one of the valid shortest stacks
         index_to_coordinates(StackIndex, StackRow, StackCol, BoardSize),
@@ -446,7 +444,7 @@ handle_stone_removal_ai(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
         NewCount is Count - 1,
         update_cell(Board, StackRow, StackCol, stone(NewCount), NewBoard),
         NewGameState = [players(Players), board(NewBoard), turn(CurrentPlayer)],
-        write('DEBUG: The computer removed a stone from stack index '), write(StackIndex), write('.'), nl
+        write('The computer removed a stone from stack index '), write(StackIndex), write('.'), nl
     ).
 
 
@@ -469,20 +467,18 @@ handle_stone_placement_ai(GameState, PrevStackRow, PrevStackCol, NewGameState) :
         ),
         ValidStacks
     ),
-    write('DEBUG: Stacks available for AI to place stones: '), write(ValidStacks), nl, % Display available stacks
     (   ValidStacks = [] -> % No valid stacks to place stones
-        write('DEBUG: No valid stacks for AI to place stones.'), nl,
+        write('No valid stacks for AI to place stones.'), nl,
         NewGameState = GameState
     ;   random_member(StackIndex, ValidStacks), % Randomly choose a valid stack
         index_to_coordinates(StackIndex, StackRow, StackCol, BoardSize),
-        write('DEBUG: The computer is placing a stone on index '), write(StackIndex), write('.'), nl,
+        write('The computer is placing a stone on index '), write(StackIndex), write('.'), nl,
         nth1(StackRow, Board, Row),
         nth1(StackCol, Row, Cell),
         Cell = stone(Count),
         NewCount is Count + 1,
         update_cell(Board, StackRow, StackCol, stone(NewCount), NewBoard),
-        NewGameState = [players(Players), board(NewBoard), turn(CurrentPlayer)],
-        write('DEBUG: Stone placed successfully!'), nl
+        NewGameState = [players(Players), board(NewBoard), turn(CurrentPlayer)]
     ).
 
 
