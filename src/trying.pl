@@ -458,10 +458,10 @@ handle_stone_removal_ai(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
     GameState = [players([Player1, Player2]), board(Board), turn(CurrentPlayer)],
     length(Board, BoardSize),
     find_shortest_stacks(Board, BoardSize, PrevStackRow, PrevStackCol, ShortestStacks),
-    current_player_info(Player1, Player2, CurrentPlayer, PlayerColor, Opponent),
+    current_player_info(Player1, Player2, CurrentPlayer, _PlayerColor, _Opponent),
     (   ShortestStacks = [] -> % No valid stacks for stone removal
         display_game(GameState),
-        format('No valid stacks for the AI (~w) to remove stones from.', [PlayerColor]), nl,
+        write('No valid stacks for the AI to remove stones from.'), nl,
         % Check if the opponent can make a valid move
         next_player(CurrentPlayer, [Player1, Player2], NextPlayer),
         GameStateUpdated = [players([Player1, Player2]), board(Board), turn(NextPlayer)],
@@ -469,7 +469,7 @@ handle_stone_removal_ai(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
             % Opponent can make moves, so just switch turns
             NewGameState = GameStateUpdated
         ;   % Neither player can proceed; declare the winner
-            write('Game over! The winner is: '), write(Opponent), nl,
+            write('Game over! The winner is: '), write(CurrentPlayer), nl,
             display_menu,
             fail
         )
@@ -505,11 +505,11 @@ handle_stone_placement_ai(GameState, PrevStackRow, PrevStackCol, NewGameState) :
         ),
         ValidStacks
     ),
-    current_player_info(Player1, Player2, CurrentPlayer, PlayerColor, Opponent),
+    current_player_info(Player1, Player2, CurrentPlayer, _PlayerColor, _Opponent),
     (   ValidStacks = [] -> % No valid stacks to place stones
         display_game(GameState),
-        format('No valid stacks for the AI (~w) to place stones.', [PlayerColor]), nl,
-        write('Game over! The winner is: '), write(Opponent), nl, % Correctly declare the opponent as the winner
+        write('No valid stacks for the AI to place stones.'), nl,
+        write('Game over! The winner is: '), write(CurrentPlayer), nl, % Correctly declare the opponent as the winner
         display_menu
     ;   random_member(StackIndex, ValidStacks), % Randomly choose a valid stack
         index_to_coordinates(StackIndex, StackRow, StackCol, BoardSize),
