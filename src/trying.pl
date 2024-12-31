@@ -32,18 +32,18 @@ handle_option(1) :-
 handle_option(2) :-
     nl, write('Starting Human vs Computer game...'), nl,
     ask_board_size(BoardSize),
-    ask_ai_level(Level), % Prompt for AI level
+    ask_ai_level(1, Level), % Prompt for AI level
     configure_game(human, computer, BoardSize, none, Level).
 handle_option(3) :-
     nl, write('Starting Computer vs Human game...'), nl,
     ask_board_size(BoardSize),
-    ask_ai_level(Level), % Prompt for AI level
+    ask_ai_level(1, Level), % Prompt for AI level
     configure_game(computer, human, BoardSize, Level, none).
 handle_option(4) :-
     nl, write('Starting Computer vs Computer game...'), nl,
     ask_board_size(BoardSize),
-    ask_ai_level(Level1), % Prompt for AI levels for both players
-    ask_ai_level(Level2),
+    ask_ai_level(1, Level1), % Prompt for AI level for Bot 1
+    ask_ai_level(2, Level2), % Prompt for AI level for Bot 2
     configure_game(computer, computer, BoardSize, Level1, Level2).
 handle_option(5) :-
     nl, write('Exiting the game. Goodbye!'), nl, !.
@@ -63,8 +63,8 @@ ask_board_size(BoardSize) :-
     nl, write('Selected board size: '), write(BoardSize), nl.
 
 % Asks the user to choose the AI level
-ask_ai_level(Level) :-
-    nl, write('Select AI level:'), nl,
+ask_ai_level(Bot, Level) :-
+    nl, format('Select AI level for Bot ~w:', [Bot]), nl,
     write('1. Random Moves (Easy)'), nl,
     write('2. Greedy Evaluation (Medium)'), nl,
     write('Enter your choice (1-2): '),
@@ -178,6 +178,8 @@ game_over(GameState, Winner) :-
     valid_moves_for_pawn(GameState, R2, C2, Moves2),
     Moves1 = [], Moves2 = [],
 
+    format('No valid moves found for ~w player.', [Color]), nl,
+
     % Declare the opponent as the winner
     Winner = Opponent.
 
@@ -198,13 +200,14 @@ pawn_at(Board, Row, Col, Color) :-
 handle_input(GameState, Color, PlayerColor) :-
     write('Enter the index of the pawn you want to move: '), nl,
     read(SourceIndex),
-    GameState = [_, board(Board), _],
+    GameState = [players([_Player1, _Player2]), board(Board), turn(_CurrentPlayer)],
     length(Board, BoardSize), % Get the board size dynamically
     index_to_coordinates(SourceIndex, SR, SC, BoardSize),
 
     % Check if the selected pawn matches the players color
     nth1(SR, Board, Row),
     nth1(SC, Row, Cell),
+    current_player_info(_Player1, _Player2, _CurrentPlayer, PlayerColor, _Opponent),
     (Cell = pawn(Color, _) -> % If the pawn belongs to the player
         valid_moves_for_pawn(GameState, SR, SC, ListOfMovesForPawn),
         (   ListOfMovesForPawn = [] ->
@@ -293,12 +296,14 @@ move_for_pawn(SR, SC, move(SR, SC, _, _, _)).
 
 % Handles stone removal with shortest stacks and additional conditions
 handle_stone_removal(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
-    GameState = [players(Players), board(Board), turn(CurrentPlayer)],
+    GameState = [players([Player1, Player2]), board(Board), turn(CurrentPlayer)],
     length(Board, BoardSize),
     find_shortest_stacks(Board, BoardSize, PrevStackRow, PrevStackCol, ShortestStacks), % Get valid shortest stacks
     (   ShortestStacks = [] -> % If no valid stacks
         write('No valid stacks to remove stones from.'), nl,
-        NewGameState = GameState % No changes, continue the game
+        current_player_info(Player1, Player2, CurrentPlayer, _PlayerColor, Opponent),
+        nl, write('Game over! The winner is: '), write(Opponent), nl,
+        display_menu
     ;   write('Choose the index of the stack to remove a stone from (valid options: '),
         write(ShortestStacks), write('): '), nl,
         read(StackIndex),
@@ -309,7 +314,7 @@ handle_stone_removal(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
             Cell = stone(Count),
             NewCount is Count - 1,
             update_cell(Board, StackRow, StackCol, stone(NewCount), NewBoard),
-            NewGameState = [players(Players), board(NewBoard), turn(CurrentPlayer)]
+            NewGameState = [players([Player1, Player2]), board(NewBoard), turn(CurrentPlayer)]
         ;   write('Invalid selection. Try again.'), nl,
             handle_stone_removal(GameState, PrevStackRow, PrevStackCol, NewGameState)
         )
@@ -362,28 +367,45 @@ custom_min_list([H|T], CurrentMin, Min) :-
 
 % Handles placing stones on stacks.
 handle_stone_placement(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
-    GameState = [players(Players), board(Board), turn(CurrentPlayer)],
+    GameState = [players([Player1, Player2]), board(Board), turn(CurrentPlayer)],
     length(Board, BoardSize),
-    write('Choose the index of the stack to place a stone on: '), nl,
-    read(StackIndex),
-    index_to_coordinates(StackIndex, StackRow, StackCol, BoardSize),
-    (   % Ensure the chosen stack is valid and not the source stack
-        within_board_bounds(Board, StackRow, StackCol, BoardSize),
-        \+ (StackRow = PrevStackRow, StackCol = PrevStackCol) ->
-        nth1(StackRow, Board, Row),
-        nth1(StackCol, Row, Cell),
-        (   Cell = stone(Count), % Ensure the cell contains stones
+    findall(
+        StackIndex,
+        (
+            between(1, BoardSize, RowIndex),
+            nth1(RowIndex, Board, Row),
+            between(1, BoardSize, ColIndex),
+            nth1(ColIndex, Row, Cell),
+            Cell = stone(Count), % Ensure the cell contains stones
             Count > 0, % Ensure the stack has at least 1 stone
-            \+ occupied_by_pawn(Board, StackRow, StackCol), % Ensure the stack is unoccupied
+            coordinates_to_index(RowIndex, ColIndex, StackIndex, BoardSize),
+            \+ (RowIndex = PrevStackRow, ColIndex = PrevStackCol), % Exclude the source stack
+            \+ occupied_by_pawn(Board, RowIndex, ColIndex) % Ensure the stack is unoccupied
+        ),
+        ValidStacks
+    ),
+    current_player_info(Player1, Player2, CurrentPlayer, _PlayerColor, _Opponent),
+    (   ValidStacks = [] -> % No valid stacks to place stones
+        write('No valid stacks to place stones.'), nl,
+        write('Game over! The winner is: '), write(CurrentPlayer), nl,
+        display_menu % Return to the menu after the game ends
+    ;   % If valid stacks are available, proceed as usual
+        write('Choose the index of the stack to place a stone on (valid options: '),
+        write(ValidStacks), write('): '), nl,
+        read(StackIndex),
+        index_to_coordinates(StackIndex, StackRow, StackCol, BoardSize),
+        (   % Ensure the chosen stack is valid and not the source stack
+            member(StackIndex, ValidStacks) ->
+            nth1(StackRow, Board, Row),
+            nth1(StackCol, Row, Cell),
+            Cell = stone(Count), % Ensure the cell contains stones
             NewCount is Count + 1,
             update_cell(Board, StackRow, StackCol, stone(NewCount), NewBoard),
-            NewGameState = [players(Players), board(NewBoard), turn(CurrentPlayer)],
+            NewGameState = [players([Player1, Player2]), board(NewBoard), turn(CurrentPlayer)],
             write('Stone placed successfully!'), nl
-        ;   write('Invalid selection. You cannot place stones on empty stacks or occupied stacks. Try again.'), nl,
+        ;   write('Invalid selection. Try again.'), nl,
             handle_stone_placement(GameState, PrevStackRow, PrevStackCol, NewGameState)
         )
-    ;   write('Invalid selection. You cannot place stones on the stack you just left. Try again.'), nl,
-        handle_stone_placement(GameState, PrevStackRow, PrevStackCol, NewGameState)
     ).
 
 
@@ -392,6 +414,7 @@ occupied_by_pawn(Board, RowIndex, ColIndex) :-
     nth1(RowIndex, Board, Row),
     nth1(ColIndex, Row, Cell),
     Cell = pawn(_, _). % True if the cell contains a pawn.
+
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % STACK AND STONE MANIPULATION AI %
@@ -432,27 +455,40 @@ choose_move(GameState, random, Move) :-
 
 % Handles stone removal for the AI
 handle_stone_removal_ai(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
-    GameState = [players(Players), board(Board), turn(CurrentPlayer)],
+    GameState = [players([Player1, Player2]), board(Board), turn(CurrentPlayer)],
     length(Board, BoardSize),
-    find_shortest_stacks(Board, BoardSize, PrevStackRow, PrevStackCol, ShortestStacks), % Get valid shortest stacks
-    exclude_stack(ShortestStacks, PrevStackRow, PrevStackCol, BoardSize, FilteredStacks),
-    (   FilteredStacks = [] -> % If no valid stacks
-        NewGameState = GameState % No changes, continue the game
-    ;   random_member(StackIndex, FilteredStacks), % Randomly choose one of the valid shortest stacks
+    find_shortest_stacks(Board, BoardSize, PrevStackRow, PrevStackCol, ShortestStacks),
+    current_player_info(Player1, Player2, CurrentPlayer, PlayerColor, Opponent),
+    (   ShortestStacks = [] -> % No valid stacks for stone removal
+        display_game(GameState),
+        format('No valid stacks for the AI (~w) to remove stones from.', [PlayerColor]), nl,
+        % Check if the opponent can make a valid move
+        next_player(CurrentPlayer, [Player1, Player2], NextPlayer),
+        GameStateUpdated = [players([Player1, Player2]), board(Board), turn(NextPlayer)],
+        (   valid_moves(GameStateUpdated, OpponentMoves), OpponentMoves \= [] ->
+            % Opponent can make moves, so just switch turns
+            NewGameState = GameStateUpdated
+        ;   % Neither player can proceed; declare the winner
+            write('Game over! The winner is: '), write(Opponent), nl,
+            display_menu,
+            fail
+        )
+    ;   % Valid stacks exist; proceed with stone removal
+        random_member(StackIndex, ShortestStacks),
         index_to_coordinates(StackIndex, StackRow, StackCol, BoardSize),
         nth1(StackRow, Board, Row),
         nth1(StackCol, Row, Cell),
         Cell = stone(Count),
         NewCount is Count - 1,
         update_cell(Board, StackRow, StackCol, stone(NewCount), NewBoard),
-        NewGameState = [players(Players), board(NewBoard), turn(CurrentPlayer)],
+        NewGameState = [players([Player1, Player2]), board(NewBoard), turn(CurrentPlayer)],
         write('The computer removed a stone from stack index '), write(StackIndex), write('.'), nl
     ).
 
 
 % Handles stone placement for the AI
 handle_stone_placement_ai(GameState, PrevStackRow, PrevStackCol, NewGameState) :-
-    GameState = [players(Players), board(Board), turn(CurrentPlayer)],
+    GameState = [players([Player1, Player2]), board(Board), turn(CurrentPlayer)],
     length(Board, BoardSize),
     findall(
         StackIndex,
@@ -469,9 +505,12 @@ handle_stone_placement_ai(GameState, PrevStackRow, PrevStackCol, NewGameState) :
         ),
         ValidStacks
     ),
+    current_player_info(Player1, Player2, CurrentPlayer, PlayerColor, Opponent),
     (   ValidStacks = [] -> % No valid stacks to place stones
-        write('No valid stacks for AI to place stones.'), nl,
-        NewGameState = GameState
+        display_game(GameState),
+        format('No valid stacks for the AI (~w) to place stones.', [PlayerColor]), nl,
+        write('Game over! The winner is: '), write(Opponent), nl, % Correctly declare the opponent as the winner
+        display_menu
     ;   random_member(StackIndex, ValidStacks), % Randomly choose a valid stack
         index_to_coordinates(StackIndex, StackRow, StackCol, BoardSize),
         write('The computer is placing a stone on index '), write(StackIndex), write('.'), nl,
@@ -480,7 +519,7 @@ handle_stone_placement_ai(GameState, PrevStackRow, PrevStackCol, NewGameState) :
         Cell = stone(Count),
         NewCount is Count + 1,
         update_cell(Board, StackRow, StackCol, stone(NewCount), NewBoard),
-        NewGameState = [players(Players), board(NewBoard), turn(CurrentPlayer)]
+        NewGameState = [players([Player1, Player2]), board(NewBoard), turn(CurrentPlayer)]
     ).
 
 
