@@ -43,5 +43,6 @@ O predicado **initial_state/2**, chamado pelo predicado **configure_game**, rece
 ### Interação do User
 
 ## Conclusões
-
+O jogo foi implementado podendo ser jogado em modo Humano/Humano, Humano/Computador, Computador/Humano, Computador/Computador, tendo o computador duas dificuldades possíveis à escolha do utilizador. Este também pode escolher entre três tamanho de tabuleiros diferente. <br>
+Da forma que interpretámos as regras, um jogador consegue retirar uma pedra e colocá-la na mesma _stack_ se esta _stack_ tiver mais que uma pedra. Isto causa em algumas ocasiões um estado de jogo que não acaba, pois os peões são obrigados a seguir um certo caminho de movimento e estão sempre a retirar e a adicionar uma pedra a uma _stack_ à qual não conseguem chegar.
 ## Bibliografia
