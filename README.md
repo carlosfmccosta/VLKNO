@@ -1,4 +1,5 @@
 # PFL TP2 - T16_G14
+
 ##  Identificação do jogo, grupo e contribuição 
 Jogo - VLKNO <br>
 Carlos Ferreira Marta Carreira da Costa (202205908) <br>
@@ -21,10 +22,20 @@ VLKNO é um jogo para duas pessoas, cada uma com dois peões posicionados nas di
 O jogo acaba quando um jogador não conseguir realizar um destes passos, sendo o vencedor o outro jogador.
 
 ## Considerações para extensões do jogo
+No jogo clássico, o tamanho do tabuleiro é fixo em 5x5. A implementação atual permite diferentes tamanhos de tabuleiro, 3x3 e 7x7. Estes foram pensados caso os jogadores queiram um jogo mais rápido ou mais longo, respectivamente. Também foi implementado modos de jogo contra IA, adicionando uma nova dimensão ao VLKNO clássico.
 
 ## Lógica do jogo
-### Representação Configuração do Jogo
-
+### Representação da Configuração do Jogo
+A configuração do jogo no VLKNO define os seguintes parâmetros:
+- **Tipo de jogadores:** Especifica se os jogadores são humanos ou controlados por IA.
+- **Tamanho do tabuleiro:** Determina as dimensões do tabuleiro.
+- **Nível da dificuldade da IA:** Aplica-se apenas para jogadores controlados por IA e pode ser _random_ ou _greedy_.
+  
+O predicado **initial_state/2**, chamado pelo predicado **configure_game**, recebe esta configuração e utiliza-a para criar o estado inicial completo, que inclui:
+- As informação dos jogadores.
+- O tabuleiro inicial, já com as peças posicionadas.
+- A definição do jogador que começa o jogo.
+  
 ### Representação Interna do Estado do Jogo
 
 ### Representação dos movimentos
