@@ -95,6 +95,30 @@ Passos do Predicado **move/3**:
    - Substitui a célula de origem por uma pedra com o número de pedras do peão removido
    - Substitui a célula de destino pelo peão movido, que adquire a altura da _stack_ de pedras da célula destino.
 ### Interação do User
+O sistema de menu permite ao jogador configurar o tipo de jogo, escolhendo diferentes opções como:
+- Escolher o tipo de jogadores (Humanos ou Computadores).
+- Definir o tamanho do tabuleiro (3x3, 5x5, 7x7).
+- Selecionar o nível de dificuldade da IA (caso escolha o computador).
+  
+A navegação pelo menu é feito com prompts no terminal, onde o jogador inserve valores válidos para configurar o jogo antes de começar. <br>
+Durante o jogo, as interações com o jogador ocorrem através de prompts de entrada, que solicitam as ações necessárias. Os jogadores humanos são guiados passo a passo para realizar os movimentos:
+- Seleção do Peão:
+    - É pedido o índice do peão a ser movido.
+    - O índice é convertido para coordenadas internas do tabuleiro para validação.
+      
+- Validação da Seleção:
+    - Verica-se se a célula contém um peão.
+    - Se esse peão pertence ao jogador atual.
+
+- Movimentos Válidos:
+    - Após validar o peão, são apresentados os possíveis movimentos para aquele peão.
+
+- Seleção do Destino:
+    - O jogador escreve o índice da célula de destino.
+    - Verifica-se se o destino faz parte dos movimentos válidos
+
+- Execução do Movimento:
+    - O sistema atualiza o estado do jogo após um movimento válido, incluindo o movimento do peão e a manipulação de pedras.
 
 ## Conclusões
 O jogo foi implementado podendo ser jogado em modo Humano/Humano, Humano/Computador, Computador/Humano, Computador/Computador, tendo o computador duas dificuldades possíveis à escolha do utilizador. Este também pode escolher entre três tamanho de tabuleiros diferente. <br>
