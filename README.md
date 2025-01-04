@@ -69,6 +69,31 @@ Tabuleiro 5x5, humano com as peças pretas _vs_ computador, de nível _random_, 
 
 ### Representação dos movimentos
 
+Para representar um movimento internamente, são necessárias as seguintes informações:
+- Posição de origem e destino
+- Estado atual do Tabuleiro e Jogador
+  
+O movimento é representado no seguinte formato:
+**move(SR, SC, DR, DC, Stones)**<br>
+Onde:
+- **SR**,**SC**: Representam as coordenadas (linha e coluna) da origem do peão.
+- **DR**, **DC**: Representam as coordenadas (linha e coluna) do destino do peão.
+- **Stones**: Representa altura da pilha de pedras na célula de origem do peão antes do movimento.
+
+O predicado **move/3** é responsável por executar o movimento do peão no tabuleiro, atualizando o estado do jogo.<br>
+**move(GameState, move(SR, SC, DR, DC, _Stones), NewGameState).** <br>
+Onde:
+- **GameState**: Representa o estado atual do jogo, incluindo jogadores, tabuleiro e turno.
+- **Move**: Representa o movimento do peão, com as coordenadas de origem e destino.
+- **NewGameState**: Representa o estado atualizado do jogo após a execução do movimento.
+  
+Passos do Predicado **move/3**:
+1. Identifica o peão e o seu destino:
+   - O peão na posição de origem (SR, SC) é recuperado.
+   - A célula de destino (DR, DC) é validada para garantir que existem pedras na _stack_.
+2. Atualiza o tabuleiro:
+   - Substitui a célula de origem por uma pedra com o número de pedras do peão removido
+   - Substitui a célula de destino pelo peão movido, que adquire a altura da _stack_ de pedras da célula destino.
 ### Interação do User
 
 ## Conclusões
