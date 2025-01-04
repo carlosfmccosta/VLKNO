@@ -53,6 +53,19 @@ Tabuleiro 3x3, humano com as peças brancas _vs_ computador, de nível _random_,
 
 ![](Picture1.png)
 
+![](Picture2.png)
+
+2. Estado Intermédio:
+
+![](Picture3.png)
+
+![](Picture4.png)
+
+3. Estado Final:
+
+![](Picture5.png)
+
+![](Picture6.png)
 
 ### Representação dos movimentos
 
