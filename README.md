@@ -51,6 +51,8 @@ Exemplos de Estados do Jogo
 Tabuleiro 3x3, humano com as peças brancas _vs_ computador, de nível _random_, com as peças pretas.
 1. Estado Inicial:
 
+![](Picture1.png)
+
 
 ### Representação dos movimentos
 
