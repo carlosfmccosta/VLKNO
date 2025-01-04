@@ -47,8 +47,8 @@ O estado do jogo é representado como uma lista com três elementos principais:<
     - stone(count): Representa o número de pedras numa _stack_.
     - pawn(Cor, Count): Representa um peão de uma cor e a altura da pilha de pedras onde se encontra.
 - **turn(CurrentPlayer):** Indica o jogador atual.
-Exemplos de Estados do Jogo
-Tabuleiro 3x3, humano com as peças brancas _vs_ computador, de nível _random_, com as peças pretas.
+Exemplos de Estados do Jogo:
+Tabuleiro 5x5, humano com as peças pretas _vs_ computador, de nível _random_, com as peças brancas.
 1. Estado Inicial:
 
 ![](Picture1.png)
