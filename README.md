@@ -81,13 +81,22 @@ O sistema de menu permite ao jogador configurar o tipo de jogo, escolhendo difer
 - Selecionar o nível de dificuldade da IA (caso escolha o computador).
   
 A navegação pelo menu é feito com prompts no terminal, onde o jogador inserve valores válidos para configurar o jogo antes de começar. <br>
-Durante o jogo, as interações com o jogador ocorrem através de prompts de entrada, que solicitam as ações necessárias. Os jogadores humanos são guiados passo a passo para realizar os movimentos:
+Durante o jogo, as interações com o jogador ocorrem através de prompts de entrada, que solicitam as ações necessárias. Os jogadores humanos são guiados passo a passo para realizar os movimentos dos peôes:
 
 - **Seleção do Peão:** É pedido o índice do peão a ser movido. O índice é convertido para coordenadas internas do tabuleiro para validação.
 - **Validação da Seleção:** Verifica-se se a célula contém um peão e se esse peão pertence ao jogador atual.
 - **Movimentos Válidos:** Após validar o peão, são apresentados os possíveis movimentos para aquele peão.
 - **Seleção do Destino:** O jogador escreve o índice da célula de destino. Verifica-se se o destino faz parte dos movimentos válidos.
-- **Execução do Movimento:** O sistema atualiza o estado do jogo após um movimento válido, incluindo o movimento do peão e a manipulação de pedras.
+- **Execução do Movimento:** O sistema atualiza o estado do jogo após um movimento válido.
+
+Quanto à manipulação de pedras, os jogadores humanos são mais uma vez guiados de forma semelhante:
+
+- **Seleção da Pilha:** É pedido o índice da pilha cuja pedra será removida. O índice é convertido para coordenadas internas do tabuleiro para validação.
+- **Validação da Seleção:** Verifica-se se a célula pertence ao conjunto das menores pilhas com pelo menos uma pedra e se não contém um peão nem é a origem ou o destino do peão movido neste turno.
+- **Remoção da Pedra:** A pedra selecionada é removida.
+- **Destinos Válidos:** Após remover a pedra, são apresentadas as possíveis pilhas para a colocar. Estas são as pilhas com pelo menos uma pedra e que não contêm um peão nem são a origem ou o destino do peão movido neste turno.
+- **Seleção do Destino:** O jogador escreve o índice da célula de destino. Verifica-se se o destino faz parte dos destinos válidos.
+- **Colocação da pedra:** O sistema atualiza o estado do jogo, incluindo o movimento do peão e a manipulação de pedras.
 
 ## Conclusões
 O jogo foi implementado podendo ser jogado em modo Humano/Humano, Humano/Computador, Computador/Humano, Computador/Computador, tendo o computador duas dificuldades possíveis à escolha do utilizador. Este também pode escolher entre três tamanho de tabuleiros diferente. <br>
