@@ -37,6 +37,20 @@ O predicado **initial_state/2**, chamado pelo predicado **configure_game**, rece
 - A definição do jogador que começa o jogo.
   
 ### Representação Interna do Estado do Jogo
+O estado do jogo é representado como uma lista com três elementos principais:<br>
+**GameState = [players([Player1, Player2]), board(Board), turn(CurrentPlayer)]**
+- **players([Player1, Player2]):** Contém informações sobre os dois jogadores. Cada jogador é representado por **player(Cor, TipoJogador, NívelIA)**.
+    - Cor: Pode ser **white** ou **black**.
+    - TipoJogador: Pode ser **human** ou **computer**.
+    - NívelIA: Se o jogador for um computador, o nível de dificuldade pode ser **random** ou **greedy**. Para jogadores humanos, este campo é **none**.
+- **board(Board):** Representação do tabuleiro como uma lista de listas, onde cada célula do tabuleiro contém:
+    - stone(count): Representa o número de pedras numa _stack_.
+    - pawn(Cor, Count): Representa um peão de uma cor e a altura da pilha de pedras onde se encontra.
+- **turn(CurrentPlayer):** Indica o jogador atual.
+Exemplos de Estados do Jogo
+Tabuleiro 3x3, humano com as peças brancas _vs_ computador, de nível _random_, com as peças pretas.
+1. Estado Inicial:
+
 
 ### Representação dos movimentos
 
