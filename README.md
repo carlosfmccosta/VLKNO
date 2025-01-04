@@ -2,8 +2,8 @@
 
 ##  Identificação do jogo, grupo e contribuição 
 Jogo - VLKNO <br>
-Carlos Ferreira Marta Carreira da Costa (202205908) <br>
-Paulo Jorge Machado Coutinho (202205692) <br>
+Carlos Ferreira Marta Carreira da Costa (202205908) 50% <br>
+Paulo Jorge Machado Coutinho (202205692) 50% <br>
 
 ## Instalação e Execução
 
